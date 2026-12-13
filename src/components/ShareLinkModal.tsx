@@ -393,7 +393,7 @@ function ShareLinkModalContent({
               <div
                 role="tablist"
                 aria-label="Share method"
-                className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/40 p-1"
+                className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
               >
                 <button
                   type="button"
@@ -403,8 +403,8 @@ function ShareLinkModalContent({
                   className={cn(
                     'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
                     tab === 'inline'
-                      ? 'bg-background text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   <Link2 className="size-3.5 shrink-0" />
@@ -418,8 +418,8 @@ function ShareLinkModalContent({
                   className={cn(
                     'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
                     tab === 'github'
-                      ? 'bg-background text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   <Lock className="size-3.5 shrink-0" />
@@ -433,8 +433,8 @@ function ShareLinkModalContent({
                   className={cn(
                     'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
                     tab === 'url'
-                      ? 'bg-background text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   <Globe className="size-3.5 shrink-0" />

@@ -340,7 +340,7 @@ export function CardConfigPopover({
           <div
             role="group"
             aria-label="Answer format"
-            className="grid grid-cols-2 gap-0.5 rounded-lg border bg-muted/40 p-0.5"
+            className="grid grid-cols-2 gap-0.5 rounded-lg border bg-muted/50 p-0.5"
           >
             {(
               [
@@ -358,8 +358,8 @@ export function CardConfigPopover({
                   className={cn(
                     'rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 font-medium'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-background/50',
+                      ? 'bg-primary text-primary-foreground shadow-xs font-medium'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   {label}
@@ -378,7 +378,7 @@ export function CardConfigPopover({
           <div
             role="group"
             aria-label="Card direction"
-            className="grid grid-cols-3 gap-0.5 rounded-lg border bg-muted/40 p-0.5"
+            className="grid grid-cols-3 gap-0.5 rounded-lg border bg-muted/50 p-0.5"
           >
             {directionOptions.map((opt) => {
               const Icon = opt.icon
@@ -392,8 +392,8 @@ export function CardConfigPopover({
                   className={cn(
                     'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
-                      ? 'bg-background text-foreground shadow-xs ring-1 ring-border/70 font-medium'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-background/50',
+                      ? 'bg-primary text-primary-foreground shadow-xs font-medium'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   <Icon className="size-3.5" />

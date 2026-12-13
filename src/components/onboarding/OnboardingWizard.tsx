@@ -813,7 +813,7 @@ function OnboardingWizardContent({
                   <div className="relative grid grid-cols-3 rounded-xl border border-border/70 bg-muted/60 p-1">
                     <div
                       aria-hidden="true"
-                      className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-background shadow-sm border border-border/60 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none"
+                      className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-primary shadow-xs transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-none"
                       style={{ transform: `translateX(${themeModeIndex * 100}%)` }}
                     />
                     {(
@@ -846,7 +846,7 @@ function OnboardingWizardContent({
                           className={cn(
                             'relative z-10 flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer',
                             active
-                              ? 'text-foreground'
+                              ? 'text-primary-foreground'
                               : 'text-muted-foreground hover:text-foreground',
                           )}
                         >

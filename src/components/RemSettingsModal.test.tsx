@@ -205,6 +205,24 @@ describe('RemSettingsModal', () => {
     expect(modal.textContent).toContain('Global defaults → English → Irregular Verbs')
     expect(modal.textContent).toContain('From “English”')
 
+    const tabs = Array.from(
+      modal.querySelectorAll('[role="tab"]'),
+    ) as HTMLButtonElement[]
+    const schedulingTab = tabs.find((el) =>
+      el.textContent?.includes('Scheduling'),
+    )!
+    const aiTabBefore = tabs.find((el) => el.textContent?.includes('AI'))!
+    expect(schedulingTab.getAttribute('aria-selected')).toBe('true')
+    expect(schedulingTab.className).toContain('bg-primary')
+    expect(schedulingTab.className).toContain('text-primary-foreground')
+    expect(schedulingTab.className).not.toContain('bg-background')
+    const schedulingBadge = schedulingTab.querySelector('span.rounded-full')
+    expect(schedulingBadge?.className).toContain('text-primary-foreground')
+    expect(aiTabBefore.className).not.toContain('bg-primary')
+    const aiBadgeInactive = aiTabBefore.querySelector('span.rounded-full')
+    expect(aiBadgeInactive?.className).toContain('text-primary')
+    expect(aiBadgeInactive?.className).not.toContain('text-primary-foreground')
+
     // Reset individual requestRetention override
     const resetRetentionBtn = modal.querySelector(
       'button[aria-label="Reset target retention to inherited"]',

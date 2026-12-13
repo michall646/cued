@@ -674,7 +674,11 @@ export function AppearanceSettingsTab({
   return (
     <div className="space-y-5">
       {/* Sub-tab navigation */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/40 p-1">
+      <div
+        role="tablist"
+        aria-label="Appearance sections"
+        className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
+      >
         {subTabs.map((item) => {
           const Icon = item.icon
           const active = subTab === item.id
@@ -682,12 +686,14 @@ export function AppearanceSettingsTab({
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setSubTab(item.id)}
               className={cn(
                 'flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 min-h-9 sm:min-h-8 text-xs font-medium transition-colors cursor-pointer truncate',
                 active
-                  ? 'bg-background text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
               )}
             >
               <Icon className="size-3.5 shrink-0" />

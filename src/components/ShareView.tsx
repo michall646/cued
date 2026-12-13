@@ -361,7 +361,7 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                 <div
                   role="tablist"
                   aria-label="Share preview tabs"
-                  className="inline-flex rounded-lg border bg-muted/40 p-1 gap-1"
+                  className="inline-flex rounded-lg border bg-muted/50 p-1 gap-1"
                 >
                   <button
                     type="button"
@@ -371,8 +371,8 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                     className={cn(
                       'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5',
                       previewTab === 'notes'
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                     )}
                   >
                     <BookOpen className="size-3.5" />
@@ -386,8 +386,8 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                     className={cn(
                       'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5',
                       previewTab === 'cards'
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                     )}
                   >
                     <Link2 className="size-3.5" />

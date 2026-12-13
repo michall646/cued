@@ -507,7 +507,7 @@ function RemSettingsModalBody({
           <div
             role="tablist"
             aria-label="Folder and deck settings sections"
-            className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/40 p-1"
+            className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
           >
             {(
               [
@@ -542,14 +542,21 @@ function RemSettingsModalBody({
                   className={cn(
                     'inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer min-w-0',
                     active
-                      ? 'bg-background text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                   )}
                 >
                   {item.icon}
                   <span className="truncate">{item.label}</span>
                   {item.count > 0 && (
-                    <span className="rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums shrink-0">
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums shrink-0',
+                        active
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          : 'bg-primary/15 text-primary',
+                      )}
+                    >
                       {item.count}
                     </span>
                   )}

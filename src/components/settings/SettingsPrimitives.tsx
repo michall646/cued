@@ -500,7 +500,7 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        'grid gap-1 rounded-lg border bg-muted/40 p-0.5',
+        'grid gap-1 rounded-lg border bg-muted/50 p-0.5',
         className,
       )}
       style={{
@@ -516,10 +516,10 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onSelect(opt.value)}
             className={cn(
-              'inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 min-h-9 sm:min-h-7 text-xs font-medium transition-colors cursor-pointer truncate',
+              'inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 min-h-9 sm:min-h-7 text-xs font-medium transition-colors cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               active
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
             )}
           >
             {opt.icon}

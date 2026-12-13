@@ -680,7 +680,7 @@ export function TutorDrawer({
       {/* Scope Switcher + Collapsible Context Bar */}
       <div className="border-b bg-muted/20 px-3.5 py-1.5 shrink-0 space-y-1.5">
         {scopeOptions && scopeOptions.length > 1 && (
-          <div className="flex items-center gap-1 rounded-lg bg-muted/60 p-0.5 text-[11px] overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-0.5 text-[11px] overflow-x-auto no-scrollbar">
             {scopeOptions.map((opt) => (
               <button
                 key={opt.id}
@@ -691,8 +691,8 @@ export function TutorDrawer({
                 className={cn(
                   'flex-1 min-w-fit whitespace-nowrap rounded-md px-2.5 py-1.5 sm:py-1 font-medium transition-colors cursor-pointer',
                   opt.active
-                    ? 'bg-background text-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
                 )}
               >
                 {opt.label}

@@ -653,27 +653,35 @@ export const ExamView = memo(function ExamView({
             <span className="text-sm font-medium">Exam Mode</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex flex-1 sm:flex-initial items-center rounded-md border bg-muted/40 p-0.5 text-xs min-w-0">
+          <div
+            role="tablist"
+            aria-label="Exam mode sections"
+            className="grid grid-cols-2 sm:flex flex-1 sm:flex-initial items-center rounded-md border bg-muted/50 p-0.5 gap-0.5 text-xs min-w-0"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'scheduler'}
               onClick={() => setTab('scheduler')}
               className={cn(
                 'rounded px-2.5 py-1.5 sm:py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer text-center',
                 tab === 'scheduler'
-                  ? 'bg-background text-foreground font-medium shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-primary text-primary-foreground font-medium shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
               )}
             >
               Exam Scheduler
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'quiz'}
               onClick={() => setTab('quiz')}
               className={cn(
                 'rounded px-2.5 py-1.5 sm:py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer text-center',
                 tab === 'quiz'
-                  ? 'bg-background text-foreground font-medium shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
+                  ? 'bg-primary text-primary-foreground font-medium shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
               )}
             >
               Practice Quiz

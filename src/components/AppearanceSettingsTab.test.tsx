@@ -331,4 +331,67 @@ describe('AppearanceSettingsTab', () => {
       root.unmount()
     })
   })
+
+  it('uses high-contrast primary pill styling for active Appearance sub-tabs and Color Mode segmented control', () => {
+    const { root, unsub } = renderControlled({
+      ...DEFAULT_SETTINGS.appearance,
+      theme: 'light',
+      lightThemeId: 'high-contrast-light',
+    })
+
+    const subTablist = container.querySelector(
+      '[role="tablist"][aria-label="Appearance sections"]',
+    ) as HTMLElement
+    expect(subTablist).not.toBeNull()
+
+    const subTabs = Array.from(
+      subTablist.querySelectorAll('[role="tab"]'),
+    ) as HTMLButtonElement[]
+    expect(subTabs).toHaveLength(3)
+
+    const [themesTab, customizeTab, snippetsTab] = subTabs
+    expect(themesTab.getAttribute('aria-selected')).toBe('true')
+    expect(themesTab.className).toContain('bg-primary')
+    expect(themesTab.className).toContain('text-primary-foreground')
+    expect(themesTab.className).not.toContain('bg-background')
+    expect(customizeTab.className).not.toContain('bg-primary')
+
+    const colorModeGroup = container.querySelector(
+      '[role="group"][aria-label="Color Mode"]',
+    ) as HTMLElement
+    expect(colorModeGroup).not.toBeNull()
+    const lightBtn = findButtonByText(colorModeGroup, 'Light')
+    const darkBtn = findButtonByText(colorModeGroup, 'Dark')
+    const systemBtn = findButtonByText(colorModeGroup, 'System')
+
+    expect(lightBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(lightBtn.className).toContain('bg-primary')
+    expect(lightBtn.className).toContain('text-primary-foreground')
+    expect(lightBtn.className).not.toContain('bg-background')
+    expect(darkBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(darkBtn.className).not.toContain('bg-primary')
+
+    act(() => {
+      systemBtn.click()
+    })
+    expect(systemBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(systemBtn.className).toContain('bg-primary')
+    expect(systemBtn.className).toContain('text-primary-foreground')
+    expect(lightBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(lightBtn.className).not.toContain('bg-primary')
+
+    act(() => {
+      snippetsTab.click()
+    })
+    expect(snippetsTab.getAttribute('aria-selected')).toBe('true')
+    expect(snippetsTab.className).toContain('bg-primary')
+    expect(snippetsTab.className).toContain('text-primary-foreground')
+    expect(themesTab.getAttribute('aria-selected')).toBe('false')
+    expect(themesTab.className).not.toContain('bg-primary')
+
+    unsub()
+    act(() => {
+      root.unmount()
+    })
+  })
 })
