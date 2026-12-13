@@ -61,6 +61,7 @@ import {
   type ExamCardFilter,
   type ExamModeOption,
 } from '@/lib/examEngine'
+import { t } from '@/lib/i18n'
 import type { SupportedLocale } from '@/lib/settingsStore'
 import { extractAncestorContext } from '@/lib/ancestorContext'
 import { getRemColorConfig, resolveNoteColor } from '@/lib/remAppearance'
@@ -174,6 +175,13 @@ export const ExamView = memo(function ExamView({
   >({})
   const itemShownAtRef = useRef<number>(0)
   const aiAbortRef = useRef<AbortController | null>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0
+    }
+  }, [tab, quizScreen])
 
   useEffect(() => {
     return () => {
@@ -598,11 +606,25 @@ export const ExamView = memo(function ExamView({
   )
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-background">
+    <div
+      ref={scrollRef}
+      data-mobile-scroll-container=""
+      className="flex-1 overflow-y-auto min-h-0 bg-background"
+    >
+      <div
+        data-mobile-hero-title=""
+        className="md:hidden px-3.5 pt-2 pb-1.5 flex items-center gap-2 mobile-hero-title"
+      >
+        <GraduationCap className="size-5 text-muted-foreground shrink-0" />
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t(appLanguage, 'nav.examMode')}
+        </h1>
+      </div>
+
       {/* Header */}
-      <div className="border-b px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm border-b px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <GraduationCap className="size-4 text-muted-foreground shrink-0" />
             <span className="text-sm font-medium">Exam Mode</span>
           </div>
@@ -670,7 +692,7 @@ export const ExamView = memo(function ExamView({
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto px-3.5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-8">
+      <div className="px-3.5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-8">
         {tab === 'scheduler' && (
           <div className="max-w-3xl mx-auto space-y-6">
             {/* Create Exam Schedule */}

@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  BookOpen,
+  GraduationCap,
   Menu,
   Moon,
   PanelLeftClose,
@@ -39,6 +41,7 @@ import {
 } from '@/components/onboarding/OnboardingWizard'
 import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { PwaUpdatePrompt } from '@/components/PwaUpdatePrompt'
+import { RemIcon } from '@/components/RemIcon'
 import { ReviewView } from '@/components/ReviewView'
 import { SettingsModal, type SettingsTab } from '@/components/SettingsModal'
 import { ShareView } from '@/components/ShareView'
@@ -113,6 +116,7 @@ import {
   subscribeThemeStoreChange,
 } from '@/lib/theme/themeStore'
 import type { ThemeDefinition } from '@/lib/theme/types'
+import { useMobileScrollHeader } from '@/lib/useMobileScrollHeader'
 import { usePomodoro } from '@/lib/usePomodoro'
 import { cn } from '@/lib/utils'
 import type { Card, Exam, ExamPlan, PomodoroLog, Rem, ReviewLog } from '@/types/domain'
@@ -300,6 +304,8 @@ export function App() {
   })
   const suppressNextHashWriteRef = useRef(false)
   const studySessionIdRef = useRef(0)
+  const mainColumnRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     workspaceReadyRef.current = workspaceReady
@@ -1406,6 +1412,20 @@ export function App() {
             ? activeEditorRem?.content || 'openCard'
             : 'openCard'
 
+  const mobileHeaderViewKey = `${view.kind}:${
+    view.kind === 'flashcards' || view.kind === 'exam' ? view.tab : ''
+  }:${activeEditorRem?.id ?? ''}:${activeEditorRem?.type ?? ''}`
+
+  const {
+    compactTitleVisible: mobileCompactTitleVisible,
+    scrollToTop: scrollActiveViewToTop,
+  } = useMobileScrollHeader({
+    hostRef: mainColumnRef,
+    headerRef,
+    enabled: !isDesktop && !isStudyMode,
+    resetKey: mobileHeaderViewKey,
+  })
+
   if (startupError) {
     return (
       <>
@@ -1480,7 +1500,10 @@ export function App() {
       </MobileSidebarView>
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0">
+      <div
+        ref={mainColumnRef}
+        className="flex-1 flex flex-col min-w-0 min-h-0"
+      >
         {urlSafeMode && (
           <div className="bg-warning/15 border-b border-warning/30 px-3 py-1.5 text-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
             <span className="font-medium">
@@ -1542,8 +1565,12 @@ export function App() {
           </div>
         )}
         <header
+          ref={headerRef}
+          data-compact-title-visible={
+            mobileCompactTitleVisible ? 'true' : 'false'
+          }
           className={cn(
-            'min-h-[calc(3rem+env(safe-area-inset-top))] border-b px-2 sm:px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between gap-2 shrink-0',
+            'min-h-[calc(3rem+env(safe-area-inset-top))] border-b px-2 sm:px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between gap-2 shrink-0 mobile-scroll-header',
             isStudyMode && 'hidden',
           )}
         >
@@ -1559,9 +1586,24 @@ export function App() {
               <Menu className="size-4" />
             </Button>
 
-            <span className="md:hidden text-sm font-medium text-muted-foreground truncate">
-              {mobileHeaderTitle}
-            </span>
+            <button
+              type="button"
+              onClick={scrollActiveViewToTop}
+              tabIndex={mobileCompactTitleVisible ? 0 : -1}
+              aria-hidden={!mobileCompactTitleVisible}
+              aria-label={`Scroll to top: ${mobileHeaderTitle}`}
+              title={mobileHeaderTitle}
+              className="md:hidden mobile-scroll-header-title inline-flex items-center gap-1.5 min-w-0 max-w-full text-left rounded-md px-1 py-1 -ml-0.5 text-sm font-semibold text-foreground cursor-pointer"
+            >
+              {view.kind === 'flashcards' ? (
+                <BookOpen className="size-3.5 text-muted-foreground shrink-0" />
+              ) : view.kind === 'exam' ? (
+                <GraduationCap className="size-3.5 text-muted-foreground shrink-0" />
+              ) : view.kind === 'editor' && activeEditorRem ? (
+                <RemIcon rem={activeEditorRem} className="size-3.5 shrink-0" />
+              ) : null}
+              <span className="truncate">{mobileHeaderTitle}</span>
+            </button>
 
             <Button
               variant="ghost"

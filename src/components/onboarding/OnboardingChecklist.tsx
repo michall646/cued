@@ -187,7 +187,7 @@ export function OnboardingChecklist({
     return (
       <div
         data-testid="onboarding-checklist-mobile"
-        className="md:hidden border-b bg-card shrink-0"
+        className="md:hidden border-t border-border/50 border-b bg-card shrink-0"
       >
         <div className="h-10 px-3 flex items-center justify-between gap-2">
           <button

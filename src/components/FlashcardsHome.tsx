@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3,
   BookOpen,
@@ -24,6 +24,7 @@ import { computeDetailedStats } from '@/lib/detailedStats'
 import type { TeachBackScope } from '@/lib/ai/teachBack'
 import { useBuriedCardIds } from '@/lib/buriedCards'
 import { computeFlashcardStats } from '@/lib/flashcardStats'
+import { t } from '@/lib/i18n'
 import type { AppSettings, ReviewOrder } from '@/lib/settingsStore'
 import { cn } from '@/lib/utils'
 import type {
@@ -95,7 +96,14 @@ export const FlashcardsHome = memo(function FlashcardsHome({
     onTabChange?.(next)
   }
   const [statsScopeRemId, setStatsScopeRemId] = useState<string | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
   const { buriedIds } = useBuriedCardIds(settings.scheduler.dayStartHour)
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0
+    }
+  }, [activeTab])
 
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -173,7 +181,11 @@ export const FlashcardsHome = memo(function FlashcardsHome({
   const openStatsSettings = onOpenStatsSettings ?? onOpenSchedulerSettings
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <main
+      ref={mainRef}
+      data-mobile-scroll-container=""
+      className="flex-1 overflow-y-auto"
+    >
       <div
         className={cn(
           'mx-auto px-3.5 sm:px-8 pt-3 pb-8 sm:py-8 space-y-4 sm:space-y-6 transition-[max-width]',
@@ -181,14 +193,19 @@ export const FlashcardsHome = memo(function FlashcardsHome({
         )}
       >
         {/* Header & Tab Shell */}
-        <div className="flex flex-col-reverse md:flex-col gap-2.5 md:gap-4">
+        <div className="flex flex-col gap-3 md:gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
-            <div className="hidden md:flex items-center gap-2">
-              <BookOpen className="size-4 text-muted-foreground" />
-              <h1 className="text-lg font-semibold tracking-tight">Flashcards</h1>
+            <div
+              data-mobile-hero-title=""
+              className="flex items-center gap-2 mobile-hero-title"
+            >
+              <BookOpen className="size-5 md:size-4 text-muted-foreground shrink-0" />
+              <h1 className="text-2xl md:text-lg font-semibold tracking-tight">
+                {t(settings.language, 'nav.flashcards')}
+              </h1>
             </div>
 
-            <div className="flex items-center justify-end gap-1 w-full md:w-auto">
+            <div className="flex items-center justify-end gap-1 ml-auto md:ml-0">
               {onOpenStatsSettings && (
                 <Button
                   variant="ghost"

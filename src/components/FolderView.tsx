@@ -130,8 +130,15 @@ export const FolderView = memo(function FolderView({
   const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
   const moreBtnRef = useRef<HTMLDivElement>(null)
   const appearanceBtnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0
+    }
+  }, [folder.id])
 
   useEffect(() => {
     if (!toast) return
@@ -399,42 +406,43 @@ export const FolderView = memo(function FolderView({
   const deferredByDailyLimitCount = folderQueueStatus.deferredByDailyLimitCount
 
   return (
-    <main className="flex-1 overflow-y-auto px-3.5 sm:px-10 py-4 sm:py-6 pb-24">
+    <main
+      ref={mainRef}
+      data-mobile-scroll-container=""
+      className="flex-1 overflow-y-auto px-3.5 sm:px-10 py-4 sm:py-6 pb-24"
+    >
       <div className="max-w-3xl mx-auto space-y-5">
         {breadcrumbs.length > 1 && (
-          <nav className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            {breadcrumbs.map((crumb, index) => {
-              const isLast = index === breadcrumbs.length - 1
-              return (
-                <span key={crumb.id} className="flex items-center gap-1 min-w-0">
-                  {index > 0 && <span>/</span>}
-                  <button
-                    type="button"
-                    disabled={isLast}
-                    onClick={() => onSelectRem(crumb.id)}
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors max-w-full',
-                      isLast
-                        ? 'text-foreground font-medium'
-                        : 'hover:bg-accent hover:text-foreground cursor-pointer',
-                    )}
-                  >
-                    {(crumb.type === 'folder' || crumb.type === 'document') && (
-                      <RemIcon rem={crumb} className="size-3.5 shrink-0" />
-                    )}
-                    <span className="max-w-[140px] sm:max-w-none truncate">
-                      {crumb.content || 'Untitled'}
-                    </span>
-                  </button>
-                </span>
-              )
-            })}
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+          >
+            {breadcrumbs.slice(0, -1).map((crumb, index) => (
+              <span key={crumb.id} className="flex items-center gap-1 min-w-0">
+                {index > 0 && <span>/</span>}
+                <button
+                  type="button"
+                  onClick={() => onSelectRem(crumb.id)}
+                  className="inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                >
+                  {(crumb.type === 'folder' || crumb.type === 'document') && (
+                    <RemIcon rem={crumb} className="size-3.5 shrink-0" />
+                  )}
+                  <span className="max-w-[140px] sm:max-w-none truncate">
+                    {crumb.content || 'Untitled'}
+                  </span>
+                </button>
+              </span>
+            ))}
           </nav>
         )}
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+          <div
+            data-mobile-hero-title=""
+            className="flex items-center gap-2.5 flex-1 min-w-0 mobile-hero-title"
+          >
             <button
               ref={appearanceBtnRef}
               type="button"

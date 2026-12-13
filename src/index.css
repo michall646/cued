@@ -1212,6 +1212,12 @@
   .sidebar-press:active {
     transform: none;
   }
+
+  .mobile-scroll-header-title,
+  .mobile-hero-title {
+    transform: none;
+    transition: opacity 100ms ease;
+  }
 }
 
 /* KaTeX typography harmony */
@@ -1227,6 +1233,52 @@
 }
 
 @media (max-width: 767px) {
+  .mobile-scroll-header {
+    background-color: color-mix(
+      in oklab,
+      var(--background) calc(100% - var(--mobile-chrome-p, 0) * 12%),
+      transparent
+    );
+    border-bottom-color: color-mix(
+      in oklab,
+      var(--border) calc(var(--mobile-chrome-p, 0) * 100%),
+      transparent
+    );
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / calc(var(--mobile-chrome-p, 0) * 0.05));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition:
+      border-bottom-color 140ms ease-out,
+      background-color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+
+  .mobile-scroll-header-title {
+    opacity: var(--mobile-compact-p, 0);
+    transform: translate3d(0, calc((1 - var(--mobile-compact-p, 0)) * 8px), 0)
+      scale(calc(0.96 + var(--mobile-compact-p, 0) * 0.04));
+    transform-origin: left center;
+    will-change: opacity, transform;
+    transition:
+      opacity 90ms ease-out,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .mobile-scroll-header[data-compact-title-visible="false"] .mobile-scroll-header-title {
+    pointer-events: none;
+  }
+
+  .mobile-hero-title {
+    opacity: calc(1 - var(--mobile-hero-exit-p, 0) * 0.85);
+    transform: translate3d(0, calc(var(--mobile-hero-exit-p, 0) * -4px), 0)
+      scale(calc(1 - var(--mobile-hero-exit-p, 0) * 0.03));
+    transform-origin: left center;
+    will-change: opacity, transform;
+    transition:
+      opacity 90ms ease-out,
+      transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
   .notion-tiptap [data-rem-block] > .rem-row-wrap > .rem-gutter > .rem-gutter-actions {
     display: none;
   }
