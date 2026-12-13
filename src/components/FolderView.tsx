@@ -21,6 +21,7 @@ import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
 import { RemIcon } from '@/components/RemIcon'
+import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
 import { Button } from '@/components/ui/button'
 import { useIsAiConfigured } from '@/lib/ai/config'
@@ -127,6 +128,7 @@ export const FolderView = memo(function FolderView({
   } | null>(null)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
+  const [shareModalOpen, setShareModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const moreBtnRef = useRef<HTMLDivElement>(null)
   const appearanceBtnRef = useRef<HTMLButtonElement>(null)
@@ -747,6 +749,21 @@ export const FolderView = memo(function FolderView({
                       </button>
                       <div className="my-1 border-t border-border/60" />
 
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="folder-menu-share-link"
+                        onClick={() => {
+                          setMoreMenuOpen(false)
+                          setMoreMenuPage('root')
+                          setShareModalOpen(true)
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-accent cursor-pointer"
+                      >
+                        <Link2 className="size-3.5 text-primary shrink-0" />
+                        <span>Share by link&hellip;</span>
+                      </button>
+
                       {canUseNativeShare() && (
                         <button
                           type="button"
@@ -1181,6 +1198,14 @@ export const FolderView = memo(function FolderView({
           onClose={() => setAppearancePicker(null)}
         />
       )}
+
+      <ShareLinkModal
+        open={shareModalOpen}
+        rootRem={folder}
+        allRems={allRems}
+        allCards={allCards}
+        onClose={() => setShareModalOpen(false)}
+      />
 
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 rounded-lg border bg-popover px-3.5 py-2 text-xs text-popover-foreground shadow-lg">

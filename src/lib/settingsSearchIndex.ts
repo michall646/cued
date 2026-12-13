@@ -342,6 +342,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     description: 'Set owner, repo, branch, path, PAT, and contribution graph exclusion.',
     keywords: ['github', 'token', 'pat', 'branch', 'commit', 'delta'],
   },
+  {
+    id: 'github-share-config',
+    tab: 'syncing',
+    title: 'Encrypted Link Sharing (Public Repo)',
+    description: 'Configure a separate public GitHub repo for end-to-end encrypted .ocshare link publishing.',
+    keywords: ['share', 'link', 'public repo', 'e2ee', 'encrypt', 'ocshare', 'github'],
+  },
 
   // AI Tutor
   {

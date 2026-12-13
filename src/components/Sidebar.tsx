@@ -55,7 +55,7 @@ interface SidebarProps {
   soonestExamDaysLeft?: number | null
   trashedCount: number
   activeRemId: string | null
-  activeMode: 'editor' | 'flashcards' | 'study' | 'exam'
+  activeMode: 'editor' | 'flashcards' | 'study' | 'exam' | 'share'
   settings: AppSettings
   isDark?: boolean
   onToggleTheme?: () => void

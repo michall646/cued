@@ -41,6 +41,7 @@ import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { PwaUpdatePrompt } from '@/components/PwaUpdatePrompt'
 import { ReviewView } from '@/components/ReviewView'
 import { SettingsModal, type SettingsTab } from '@/components/SettingsModal'
+import { ShareView } from '@/components/ShareView'
 import { Sidebar } from '@/components/Sidebar'
 import { StartupErrorScreen } from '@/components/StartupErrorScreen'
 import { SyncStatusPopover } from '@/components/SyncStatusPopover'
@@ -96,6 +97,7 @@ import {
   type StartupErrorInfo,
   type StorageErrorEvent,
 } from '@/lib/storageHealth'
+import type { ShareLinkTarget } from '@/lib/share/types'
 import { useAutoSync } from '@/lib/sync/useAutoSync'
 import { BUILTIN_THEMES } from '@/lib/theme/presets'
 import {
@@ -205,6 +207,10 @@ type ActiveView =
       tab: 'scheduler' | 'quiz'
       scopeRemIds?: string[]
     }
+  | {
+      kind: 'share'
+      target: ShareLinkTarget
+    }
 
 export function App() {
   const aiConfigured = useIsAiConfigured()
@@ -286,6 +292,9 @@ export function App() {
     }
     if (initial?.kind === 'exam') {
       return { kind: 'exam', tab: initial.tab }
+    }
+    if (initial?.kind === 'share') {
+      return { kind: 'share', target: initial.target }
     }
     return { kind: 'editor' }
   })
@@ -925,6 +934,8 @@ export function App() {
         setView({ kind: 'editor' })
       } else if (parsed.kind === 'flashcards') {
         setView({ kind: 'flashcards', tab: parsed.tab })
+      } else if (parsed.kind === 'share') {
+        setView({ kind: 'share', target: parsed.target })
       } else {
         setView({ kind: 'exam', tab: parsed.tab })
       }
@@ -939,6 +950,8 @@ export function App() {
       desiredHash = formatHashRoute({ kind: 'flashcards', tab: view.tab })
     } else if (view.kind === 'exam') {
       desiredHash = formatHashRoute({ kind: 'exam', tab: view.tab })
+    } else if (view.kind === 'share') {
+      desiredHash = formatHashRoute({ kind: 'share', target: view.target })
     } else if (view.kind === 'editor' && activeRemId) {
       desiredHash = formatHashRoute({ kind: 'rem', remId: activeRemId })
     }
@@ -1180,6 +1193,37 @@ export function App() {
 
   const handleExitToEditor = useCallback(() => setView({ kind: 'editor' }), [])
 
+  const handleShareImported = useCallback(
+    (rootRemId: string) => {
+      setOnboarding((prev) =>
+        prev && prev.phase === 'setup'
+          ? {
+              ...prev,
+              phase: 'completed',
+              setupCompleted: true,
+              spotlightCompleted: true,
+              checklistDismissed: true,
+            }
+          : prev,
+      )
+      handleSelectRem(rootRemId)
+    },
+    [handleSelectRem],
+  )
+
+  const handleExitShare = useCallback(() => {
+    if (!activeRemId) {
+      const firstDoc = allRemsRef.current.find(
+        (r) => r.deletedAt === null && r.type === 'document',
+      )
+      if (firstDoc) {
+        handleSelectRem(firstDoc.id)
+        return
+      }
+    }
+    setView({ kind: 'editor' })
+  }, [activeRemId, handleSelectRem])
+
   const handleReviewExit = useCallback(() => {
     const cur = viewRef.current
     if (cur.kind === 'study' && cur.returnTo === 'flashcards') {
@@ -1356,9 +1400,11 @@ export function App() {
       ? t(settings.language, 'nav.flashcards')
       : view.kind === 'exam'
         ? t(settings.language, 'nav.examMode')
-        : view.kind === 'editor'
-          ? activeEditorRem?.content || 'openCard'
-          : 'openCard'
+        : view.kind === 'share'
+          ? 'Shared Link'
+          : view.kind === 'editor'
+            ? activeEditorRem?.content || 'openCard'
+            : 'openCard'
 
   if (startupError) {
     return (
@@ -1704,6 +1750,20 @@ export function App() {
               onExit={handleExitToEditor}
             />
           </ErrorBoundary>
+        ) : view.kind === 'share' ? (
+          <ErrorBoundary
+            variant="panel"
+            panelName="Shared Link"
+            resetKey={`share-${view.target.transport}`}
+            exitLabel="Back to Notes"
+            onExitPanel={handleExitShare}
+          >
+            <ShareView
+              target={view.target}
+              onImported={handleShareImported}
+              onClose={handleExitShare}
+            />
+          </ErrorBoundary>
         ) : activeEditorRem?.type === 'folder' ? (
           <FolderView
             folder={activeEditorRem}
@@ -1901,7 +1961,11 @@ export function App() {
         )}
 
       <OnboardingSpotlight
-        open={onboarding?.phase === 'spotlight' && !isStudyMode}
+        open={
+          onboarding?.phase === 'spotlight' &&
+          !isStudyMode &&
+          view.kind !== 'share'
+        }
         language={settings.language}
         onEnsureSidebarOpen={() => setSidebarOpen(true)}
         onComplete={handleCompleteSpotlight}
@@ -1911,6 +1975,7 @@ export function App() {
       <OnboardingWizard
         open={
           workspaceReady &&
+          view.kind !== 'share' &&
           (onboarding?.phase === 'setup' || replaySetupOpen)
         }
         isReplay={replaySetupOpen}

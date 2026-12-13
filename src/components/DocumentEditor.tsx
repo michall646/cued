@@ -39,6 +39,7 @@ import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
 import { RemIcon } from '@/components/RemIcon'
+import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
 import { TutorDrawer, type TutorScopeOption } from '@/components/TutorDrawer'
 import { ImageOcclusionModal } from '@/components/editor/ImageOcclusionModal'
@@ -83,6 +84,7 @@ import { t } from '@/lib/i18n'
 import { findBacklinks } from '@/lib/referenceParser'
 import { getRemColorConfig } from '@/lib/remAppearance'
 import type { AppSettings, ReviewOrder } from '@/lib/settingsStore'
+import { findShareableRootRem } from '@/lib/share/bundle'
 import {
   buildBreadcrumbs,
   collectSubtreeIds,
@@ -265,6 +267,7 @@ export const DocumentEditor = memo(function DocumentEditor({
   } | null>(null)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
+  const [shareModalOpen, setShareModalOpen] = useState(false)
   const [findState, setFindState] = useState<{
     open: boolean
     remId: string | null
@@ -375,6 +378,10 @@ export const DocumentEditor = memo(function DocumentEditor({
     () =>
       allRems.find((r) => r.id === activeRemId && r.deletedAt === null) ?? null,
     [allRems, activeRemId],
+  )
+  const shareTargetRem = useMemo(
+    () => findShareableRootRem(allRems, activeRem),
+    [allRems, activeRem],
   )
   const activeRemRef = useRef(activeRem)
   useEffect(() => {
@@ -1436,6 +1443,23 @@ export const DocumentEditor = memo(function DocumentEditor({
                         </button>
                         <div className="my-1 border-t border-border/60" />
 
+                        {shareTargetRem && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="doc-menu-share-link"
+                            onClick={() => {
+                              setMoreMenuOpen(false)
+                              setMoreMenuPage('root')
+                              setShareModalOpen(true)
+                            }}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-accent cursor-pointer"
+                          >
+                            <Link2 className="size-3.5 text-primary shrink-0" />
+                            <span>Share by link&hellip;</span>
+                          </button>
+                        )}
+
                         {canUseNativeShare() && (
                           <button
                             type="button"
@@ -1862,6 +1886,16 @@ export const DocumentEditor = memo(function DocumentEditor({
             onClose={() => setAppearancePicker(null)}
           />
         )}
+
+      {shareTargetRem && (
+        <ShareLinkModal
+          open={shareModalOpen}
+          rootRem={shareTargetRem}
+          allRems={allRems}
+          allCards={allCards}
+          onClose={() => setShareModalOpen(false)}
+        />
+      )}
     </div>
   )
 })

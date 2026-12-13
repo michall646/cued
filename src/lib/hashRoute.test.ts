@@ -46,4 +46,91 @@ describe('hashRoute', () => {
     expect(parseHashRoute('#/note/%E0%A4%A')).toBeNull()
     expect(parseHashRoute('#/rem/%E0%A4%A')).toBeNull()
   })
+
+  it('formats and parses inline, GitHub, and generic URL share routes', () => {
+    const inlineHash = formatHashRoute({
+      kind: 'share',
+      target: { transport: 'inline', data: 'H4sIAAAAAAAA_test' },
+    })
+    expect(inlineHash).toBe('#/share/inline/H4sIAAAAAAAA_test')
+    expect(parseHashRoute(inlineHash)).toEqual({
+      kind: 'share',
+      target: { transport: 'inline', data: 'H4sIAAAAAAAA_test' },
+    })
+
+    const ghDefaultHash = formatHashRoute({
+      kind: 'share',
+      target: {
+        transport: 'github',
+        owner: 'alice',
+        repo: 'opencard-shares',
+        branch: 'main',
+        directory: 'shares',
+        shareId: 'abc123',
+        key: 'secret_key',
+      },
+    })
+    expect(ghDefaultHash).toBe(
+      '#/share/gh/alice/opencard-shares/abc123?k=secret_key',
+    )
+    expect(parseHashRoute(ghDefaultHash)).toEqual({
+      kind: 'share',
+      target: {
+        transport: 'github',
+        owner: 'alice',
+        repo: 'opencard-shares',
+        branch: 'main',
+        directory: 'shares',
+        shareId: 'abc123',
+        key: 'secret_key',
+      },
+    })
+
+    const ghCustomHash = formatHashRoute({
+      kind: 'share',
+      target: {
+        transport: 'github',
+        owner: 'alice',
+        repo: 'opencard-shares',
+        branch: 'dev',
+        directory: 'public/decks',
+        shareId: 'abc123',
+        key: 'secret_key',
+      },
+    })
+    expect(parseHashRoute(ghCustomHash)).toEqual({
+      kind: 'share',
+      target: {
+        transport: 'github',
+        owner: 'alice',
+        repo: 'opencard-shares',
+        branch: 'dev',
+        directory: 'public/decks',
+        shareId: 'abc123',
+        key: 'secret_key',
+      },
+    })
+
+    const urlHash = formatHashRoute({
+      kind: 'share',
+      target: {
+        transport: 'url',
+        url: 'https://cdn.example.com/shares/deck.ocshare',
+        key: 'k123',
+      },
+    })
+    expect(parseHashRoute(urlHash)).toEqual({
+      kind: 'share',
+      target: {
+        transport: 'url',
+        url: 'https://cdn.example.com/shares/deck.ocshare',
+        key: 'k123',
+      },
+    })
+
+    expect(parseHashRoute('#/share/inline')).toBeNull()
+    expect(parseHashRoute('#/share/gh/alice/repo/id')).toBeNull()
+    expect(parseHashRoute('#/share/url?u=https://x.test/a.ocshare')).toBeNull()
+    expect(parseHashRoute('#/share/unknown/foo')).toBeNull()
+  })
 })

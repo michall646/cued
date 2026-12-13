@@ -16,6 +16,14 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { triggerFileDownload } from '@/lib/exportWorkspace'
 import {
+  isSameAsPrivateSyncRepo,
+  loadGitHubShareConfig,
+  resolveEffectiveGitHubShareToken,
+  saveGitHubShareConfig,
+  testGitHubShareConnection,
+} from '@/lib/share/githubShare'
+import type { GitHubShareConfig } from '@/lib/share/types'
+import {
   DEFAULT_GITHUB_COMMIT_AUTHOR_EMAIL,
   DEFAULT_GITHUB_COMMIT_AUTHOR_NAME,
   loadGitHubConfig,
@@ -95,6 +103,14 @@ export function SyncSettingsPanel({
   } | null>(null)
   const [linkedFile, setLinkedFile] = useState(getLinkedFileStatus)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [ghShareConfig, setGhShareConfig] = useState<GitHubShareConfig>(
+    loadGitHubShareConfig,
+  )
+  const [shareTesting, setShareTesting] = useState(false)
+  const [shareTestMsg, setShareTestMsg] = useState<{
+    kind: 'success' | 'warning' | 'error'
+    text: string
+  } | null>(null)
 
   const activeProvider = getActiveSyncProviderId()
   const fsSupported = supportsFileSystemAccess()
@@ -145,6 +161,49 @@ export function SyncSettingsPanel({
     setGhConfig(savedGhConfig)
     setTestResult(null)
     setLocalFeedback(null)
+  }
+
+  async function handleTestShareRepo() {
+    setShareTesting(true)
+    setShareTestMsg(null)
+    try {
+      const effectiveCfg: GitHubShareConfig = {
+        ...ghShareConfig,
+        owner: ghShareConfig.owner.trim() || ghConfig.owner.trim(),
+      }
+      const info = await testGitHubShareConnection(effectiveCfg)
+      if (info.isPrivate) {
+        setShareTestMsg({
+          kind: 'warning',
+          text: `${info.fullName} is Private. Public link recipients will get 404 unless the repository is public.`,
+        })
+      } else {
+        setShareTestMsg({
+          kind: 'success',
+          text: `Connected to ${info.fullName} (Public)`,
+        })
+      }
+    } catch (err) {
+      setShareTestMsg({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Share repo test failed.',
+      })
+    } finally {
+      setShareTesting(false)
+    }
+  }
+
+  function handleSaveShareRepo() {
+    const nextCfg: GitHubShareConfig = {
+      ...ghShareConfig,
+      owner: ghShareConfig.owner.trim() || ghConfig.owner.trim(),
+    }
+    saveGitHubShareConfig(nextCfg)
+    setGhShareConfig(loadGitHubShareConfig())
+    setShareTestMsg({
+      kind: 'success',
+      text: 'Saved encrypted link-sharing repository settings.',
+    })
   }
 
   async function handleExportSnapshot() {
@@ -420,7 +479,8 @@ export function SyncSettingsPanel({
       </SettingsGroup>
 
       {tab === 'github' && (
-        <form onSubmit={handleSaveAndSyncGitHub} className="space-y-4">
+        <div className="space-y-4">
+          <form onSubmit={handleSaveAndSyncGitHub} className="space-y-4">
           <div className="rounded-lg border bg-card/45 p-3.5 text-xs text-muted-foreground space-y-1.5">
             <p className="font-medium text-foreground">
               Sync to your own private GitHub repository
@@ -659,7 +719,173 @@ export function SyncSettingsPanel({
             saveLabel={syncing ? 'Syncing...' : 'Save & Sync Now'}
             onDiscard={handleDiscardGitHub}
           />
-        </form>
+          </form>
+
+          <SettingsGroup
+            title="Encrypted Link Sharing (Public Repo)"
+            description="Optional separate public GitHub repo (e.g. opencard-shares) for AES-256-GCM encrypted Share by Link files. Decryption keys stay only in the URL # fragment."
+            settingId="github-share-config"
+            highlighted={highlightedSettingId === 'github-share-config'}
+          >
+            <div className="p-3.5 space-y-3">
+              {isSameAsPrivateSyncRepo({
+                ...ghShareConfig,
+                owner: ghShareConfig.owner.trim() || ghConfig.owner.trim(),
+              }) && (
+                <p className="text-xs text-warning">
+                  Warning: this matches your private sync repository. Use a
+                  separate public repo for link sharing.
+                </p>
+              )}
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Share Repo Owner
+                  </span>
+                  <input
+                    value={ghShareConfig.owner}
+                    onChange={(e) =>
+                      setGhShareConfig((p) => ({ ...p, owner: e.target.value }))
+                    }
+                    placeholder={ghConfig.owner || 'e.g. octocat'}
+                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Public Share Repository
+                  </span>
+                  <input
+                    value={ghShareConfig.repo}
+                    onChange={(e) =>
+                      setGhShareConfig((p) => ({ ...p, repo: e.target.value }))
+                    }
+                    placeholder="e.g. opencard-shares"
+                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Share Branch
+                  </span>
+                  <input
+                    value={ghShareConfig.branch}
+                    onChange={(e) =>
+                      setGhShareConfig((p) => ({
+                        ...p,
+                        branch: e.target.value,
+                      }))
+                    }
+                    placeholder="main"
+                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Share Folder
+                  </span>
+                  <input
+                    value={ghShareConfig.directory}
+                    onChange={(e) =>
+                      setGhShareConfig((p) => ({
+                        ...p,
+                        directory: e.target.value,
+                      }))
+                    }
+                    placeholder="shares"
+                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ghShareConfig.reuseSyncToken}
+                  onChange={(e) =>
+                    setGhShareConfig((p) => ({
+                      ...p,
+                      reuseSyncToken: e.target.checked,
+                    }))
+                  }
+                  className="rounded border-input"
+                />
+                <span>
+                  Reuse GitHub Sync PAT (when scoped to this share repo too)
+                </span>
+              </label>
+
+              {(!ghShareConfig.reuseSyncToken || !ghConfig.token.trim()) && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Share Repo Personal Access Token
+                  </span>
+                  <input
+                    type="password"
+                    value={ghShareConfig.token}
+                    onChange={(e) =>
+                      setGhShareConfig((p) => ({ ...p, token: e.target.value }))
+                    }
+                    placeholder="github_pat_..."
+                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs font-mono outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+              )}
+
+              {shareTestMsg && (
+                <p
+                  className={cn(
+                    'text-xs',
+                    shareTestMsg.kind === 'error'
+                      ? 'text-destructive'
+                      : shareTestMsg.kind === 'warning'
+                        ? 'text-warning'
+                        : 'text-success',
+                  )}
+                >
+                  {shareTestMsg.text}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10 sm:min-h-8"
+                  disabled={
+                    shareTesting ||
+                    !(ghShareConfig.owner.trim() || ghConfig.owner.trim()) ||
+                    !ghShareConfig.repo.trim() ||
+                    !resolveEffectiveGitHubShareToken({
+                      ...ghShareConfig,
+                      owner:
+                        ghShareConfig.owner.trim() || ghConfig.owner.trim(),
+                    })
+                  }
+                  onClick={() => void handleTestShareRepo()}
+                >
+                  {shareTesting ? 'Testing...' : 'Test Share Repo'}
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  className="min-h-10 sm:min-h-8"
+                  onClick={handleSaveShareRepo}
+                >
+                  Save Share Repo
+                </Button>
+              </div>
+            </div>
+          </SettingsGroup>
+        </div>
       )}
 
       {tab === 'folder' && (
