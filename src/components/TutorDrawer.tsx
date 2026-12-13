@@ -42,7 +42,7 @@ import {
   type TutorQuickActionChip,
 } from '@/lib/ai/prompts'
 import { streamAiChat } from '@/lib/ai/registry'
-import type { AiChatMessage } from '@/lib/ai/types'
+import type { AiChatMessage, AiProviderConfig } from '@/lib/ai/types'
 import { newId } from '@/lib/tree'
 import { cn } from '@/lib/utils'
 
@@ -112,6 +112,7 @@ export interface TutorDrawerProps {
   emptyHint?: string
   inputPlaceholder?: string
   onActionTriggered?: (action: TutorQuickActionChip) => void
+  configOverride?: AiProviderConfig
 }
 
 export function TutorDrawer({
@@ -133,8 +134,10 @@ export function TutorDrawer({
   emptyHint = 'Ask a question or pick a quick action below to get started.',
   inputPlaceholder = 'Ask the tutor a follow-up question...',
   onActionTriggered,
+  configOverride,
 }: TutorDrawerProps) {
-  const aiConfig = useAiConfig()
+  const globalAiConfig = useAiConfig()
+  const aiConfig = configOverride ?? globalAiConfig
   const [input, setInput] = useState('')
   const [contextExpanded, setContextExpanded] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)

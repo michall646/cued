@@ -3,7 +3,6 @@ export type RemType = 'folder' | 'document' | 'bullet' | 'portal'
 export type CardType =
   | 'basic'
   | 'multiline'
-  | 'list'
   | 'ordered_list'
   | 'cloze'
   | 'image_occlusion'
@@ -150,6 +149,76 @@ export type RemColor =
   | 'pink'
   | 'rose'
 
+export type RemReviewOrder =
+  | 'random'
+  | 'document_order'
+  | 'due_oldest'
+  | 'shortest_interval'
+
+export type RemNewReviewMix = 'reviews_first' | 'new_first' | 'interleave'
+
+export type RemLeechAction = 'suspend' | 'warn'
+
+export type RemSupportedLocale = 'en' | 'pl' | 'de' | 'es' | 'fr'
+
+export type RemAiResponseLanguage = 'auto' | RemSupportedLocale
+
+export type RemAiTutorStyle = 'socratic' | 'concise' | 'detailed'
+
+export type RemAiCardGenStyle = 'mixed' | 'basic' | 'cloze' | 'multiline'
+
+export type RemEditorDensity = 'compact' | 'comfortable' | 'large'
+
+export type RemOutlinerIndent = 'compact' | 'standard' | 'wide'
+
+export type RemBulletDotsMode = 'off' | 'nested' | 'always'
+
+export type RemInsertToolbarMode = 'focused' | 'always' | 'off'
+
+export interface RemSchedulerSettingsOverride {
+  requestRetention?: number
+  maximumInterval?: number
+  enableFuzz?: boolean
+  enableShortTerm?: boolean
+  learningSteps?: string
+  relearningSteps?: string
+  burySiblings?: boolean
+  dailyNewLimit?: number
+  dailyReviewLimit?: number
+  reviewOrder?: RemReviewOrder
+  newReviewMix?: RemNewReviewMix
+  leechThreshold?: number
+  leechAction?: RemLeechAction
+  customWeights?: string
+}
+
+export interface RemAiSettingsOverride {
+  responseLanguage?: RemAiResponseLanguage
+  tutorStyle?: RemAiTutorStyle
+  customInstructions?: string
+  defaultCardGenStyle?: RemAiCardGenStyle
+}
+
+export interface RemStudySettingsOverride {
+  typeAnswerMode?: boolean
+}
+
+export interface RemEditorSettingsOverride {
+  editorFont?: string
+  density?: RemEditorDensity
+  editorMaxWidthPx?: number
+  indentWidth?: RemOutlinerIndent
+  bulletDots?: RemBulletDotsMode
+  insertToolbarMode?: RemInsertToolbarMode
+}
+
+export interface RemSettings {
+  scheduler?: RemSchedulerSettingsOverride
+  ai?: RemAiSettingsOverride
+  study?: RemStudySettingsOverride
+  editor?: RemEditorSettingsOverride
+}
+
 export interface ExamPlan {
   id: string
   title: string
@@ -177,6 +246,7 @@ export interface Rem {
   iconColor?: RemColor | null
   highlightColor?: HighlightColor | null
   deckDisabled?: boolean
+  settings?: RemSettings | null
   occlusion?: ImageOcclusionData | null
   table?: RemTableData | null
   createdAt: number

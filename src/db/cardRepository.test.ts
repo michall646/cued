@@ -320,7 +320,7 @@ describe('tag-scoped cards & study queue', () => {
     it('syncs nested descendant bullets and preserves FSRS state across child edits and kind switches', async () => {
       const parent = makeRem({
         id: 'parent-list',
-        content: 'Steps of PCR ::*',
+        content: 'Steps of PCR :::',
       })
       const step1 = makeRem({
         id: 's1',
@@ -341,7 +341,7 @@ describe('tag-scoped cards & study queue', () => {
       await syncCardsForRem(parent.id)
       const initial = [...cardStore.values()].filter((c) => c.remId === parent.id)
       expect(initial).toHaveLength(1)
-      expect(initial[0].cardType).toBe('list')
+      expect(initial[0].cardType).toBe('multiline')
       expect(initial[0].items).toHaveLength(2)
 
       // Give the card FSRS review history
@@ -352,7 +352,7 @@ describe('tag-scoped cards & study queue', () => {
         fsrsState: 'review',
       })
 
-      // Edit nested grandchild & switch delimiter from unordered list (::*) to ordered list (::1)
+      // Edit nested grandchild & switch delimiter from multiline (:::) to ordered list (::1)
       remStore.set(step1Detail.id, { ...step1Detail, content: '94C-98C melts dsDNA' })
       remStore.set(parent.id, { ...parent, content: 'Steps of PCR ::1' })
 

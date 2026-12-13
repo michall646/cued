@@ -5,6 +5,11 @@ import {
   type ExamCardFilter,
   type ExamModeOption,
 } from '@/lib/examEngine'
+import {
+  buildRemByIdMap,
+  resolveSchedulerSettingsForRem,
+} from '@/lib/remSettings'
+import type { SchedulerSettings } from '@/lib/settingsStore'
 import { newId } from '@/lib/tree'
 import type { Card, Exam, ExamItem, Rem } from '@/types/domain'
 
@@ -93,8 +98,15 @@ export async function finishExam(
 export async function markMissedCardsAsForgot(
   items: ExamItem[],
   allCards: Card[],
+  options?: {
+    allRems?: Rem[]
+    schedulerSettings?: SchedulerSettings
+  },
 ): Promise<number> {
   const cardById = new Map(allCards.map((c) => [c.id, c]))
+  const remById = options?.allRems
+    ? buildRemByIdMap(options.allRems)
+    : undefined
   const missedCardIds = new Set(
     items.filter((i) => i.isCorrect !== true).map((i) => i.cardId),
   )
@@ -103,7 +115,24 @@ export async function markMissedCardsAsForgot(
   for (const cardId of missedCardIds) {
     const card = cardById.get(cardId)
     if (!card || card.deletedAt !== null) continue
-    await recordCardReview(card, 1, 0)
+    const cardScheduler =
+      options?.allRems && options?.schedulerSettings
+        ? resolveSchedulerSettingsForRem(
+            options.allRems,
+            card.remId,
+            options.schedulerSettings,
+            remById,
+          ).settings
+        : undefined
+    await recordCardReview(
+      card,
+      1,
+      0,
+      undefined,
+      cardScheduler,
+      cardScheduler?.leechThreshold ?? 0,
+      cardScheduler?.leechAction ?? 'suspend',
+    )
     updated += 1
   }
   return updated

@@ -27,7 +27,6 @@ import {
   Indent,
   Layers,
   Link2,
-  List,
   ListOrdered,
   Minus,
   MoreHorizontal,
@@ -110,18 +109,10 @@ const CARD_MENU_ITEMS: ReadonlyArray<CardMenuItem> = [
   {
     id: 'card-multi',
     label: 'Multiline Card',
-    description: 'Nested child answers',
+    description: 'Child bullet list recall',
     syntax: ':::',
     operator: ':::',
     icon: CornerDownRight,
-  },
-  {
-    id: 'card-list',
-    label: 'Unordered List',
-    description: 'Set of child bullets',
-    syntax: '::*',
-    operator: '::*',
-    icon: List,
   },
   {
     id: 'card-ordered-list',

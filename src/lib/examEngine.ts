@@ -256,7 +256,7 @@ export function buildExamItems(params: {
 
     if (
       card.cardType === 'image_occlusion' ||
-      card.cardType === 'list' ||
+      card.cardType === 'multiline' ||
       card.cardType === 'ordered_list'
     ) {
       itemMode = 'recall'
@@ -275,7 +275,7 @@ export function buildExamItems(params: {
       itemMode = 'recall'
     } else {
       // mixed mode
-      if (card.cardType === 'multiline' || card.answer.includes('\n')) {
+      if (card.answer.includes('\n')) {
         itemMode = 'recall'
       } else {
         const mc = generateMultipleChoiceOptions(

@@ -42,6 +42,7 @@ import {
 import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { PwaUpdatePrompt } from '@/components/PwaUpdatePrompt'
 import { RemIcon } from '@/components/RemIcon'
+import { RemSettingsModal } from '@/components/RemSettingsModal'
 import { ReviewView } from '@/components/ReviewView'
 import { SettingsModal, type SettingsTab } from '@/components/SettingsModal'
 import { ShareView } from '@/components/ShareView'
@@ -64,7 +65,7 @@ import {
   seedOnboardingWorkspace,
 } from '@/db/remRepository'
 import { useLiveQuery, useLiveQueryWithStatus } from '@/db/useLiveQuery'
-import { useIsAiConfigured } from '@/lib/ai/config'
+import { useAiConfig, useIsAiConfigured } from '@/lib/ai/config'
 import type { TeachBackScope } from '@/lib/ai/teachBack'
 import { useBuriedCardIds } from '@/lib/buriedCards'
 import { formatHashRoute, parseHashRoute } from '@/lib/hashRoute'
@@ -218,6 +219,7 @@ type ActiveView =
 
 export function App() {
   const aiConfigured = useIsAiConfigured()
+  const aiConfig = useAiConfig()
   const pwaUpdate = usePwaUpdate()
   const [settings, setSettings] = useState<AppSettings>(loadAppSettings)
   const { buriedIds } = useBuriedCardIds(settings.scheduler.dayStartHour)
@@ -271,6 +273,9 @@ export function App() {
     open: boolean
     tab: SettingsTab
   }>({ open: false, tab: 'general' })
+  const [remSettingsTargetId, setRemSettingsTargetId] = useState<string | null>(
+    null,
+  )
   const [workspaceReady, setWorkspaceReady] = useState(false)
   const [startupError, setStartupError] = useState<StartupErrorInfo | null>(null)
   const [retryingBootstrap, setRetryingBootstrap] = useState(false)
@@ -438,6 +443,19 @@ export function App() {
     () =>
       allRems.find((r) => r.id === activeRemId && r.deletedAt === null) ?? null,
     [allRems, activeRemId],
+  )
+
+  const remSettingsTarget = useMemo(
+    () =>
+      remSettingsTargetId
+        ? allRems.find(
+            (r) =>
+              r.id === remSettingsTargetId &&
+              r.deletedAt === null &&
+              (r.type === 'folder' || r.type === 'document'),
+          ) ?? null
+        : null,
+    [allRems, remSettingsTargetId],
   )
 
   useEffect(() => {
@@ -1467,6 +1485,7 @@ export function App() {
             onOpenExam={handleOpenExamRoot}
             onOpenSearch={handleOpenSearchRoot}
             onOpenSettings={handleOpenSettingsRoot}
+            onOpenRemSettings={setRemSettingsTargetId}
             onOpenTrash={handleOpenTrashRoot}
           />
         </DesktopSidebarContainer>
@@ -1494,6 +1513,7 @@ export function App() {
           onOpenExam={handleOpenExamRoot}
           onOpenSearch={handleOpenMobileSearch}
           onOpenSettings={handleOpenSettingsRoot}
+          onOpenRemSettings={setRemSettingsTargetId}
           onOpenTrash={handleOpenTrashRoot}
           onCloseMobile={handleCloseMobile}
         />
@@ -1762,6 +1782,7 @@ export function App() {
               onOpenQuizForScope={handleOpenQuizForScope}
               onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
               onOpenRem={handleSelectRem}
+              onOpenRemSettings={setRemSettingsTargetId}
               onOpenSchedulerSettings={handleOpenSchedulerSettings}
               onOpenStatsSettings={handleOpenStatsSettings}
             />
@@ -1784,6 +1805,7 @@ export function App() {
                 settings.stats.trackPomodoroAndExams
               }
               appLanguage={settings.language}
+              schedulerSettings={settings.scheduler}
               activeTab={view.tab}
               onTabChange={handleExamTabChange}
               initialQuizScopeIds={view.scopeRemIds}
@@ -1819,6 +1841,7 @@ export function App() {
             onStudyExamPlan={handleStudyExamPlan}
             onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
             onOpenExam={handleOpenFlashcardsExams}
+            onOpenRemSettings={setRemSettingsTargetId}
           />
         ) : (
           <DocumentEditor
@@ -1836,6 +1859,7 @@ export function App() {
             onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
             onOpenExam={handleOpenFlashcardsExams}
             onSelectTag={handleSelectTag}
+            onOpenRemSettings={setRemSettingsTargetId}
           />
         )}
       </div>
@@ -1915,6 +1939,21 @@ export function App() {
           onRestored={(remId) => {
             handleSelectRem(remId)
             setTrashOpen(false)
+          }}
+        />
+      )}
+
+      {remSettingsTarget && (
+        <RemSettingsModal
+          open
+          rem={remSettingsTarget}
+          allRems={allRems}
+          settings={settings}
+          aiConfig={aiConfig}
+          onClose={() => setRemSettingsTargetId(null)}
+          onOpenGlobalSettings={(tab) => {
+            setRemSettingsTargetId(null)
+            setSettingsState({ open: true, tab })
           }}
         />
       )}

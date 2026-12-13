@@ -48,9 +48,6 @@ function getCardLabel(card: Card, idx: number): string {
     const groupNum = card.clozeIndex ?? card.occlusion?.targetGroupIndex ?? idx + 1
     return `Occlusion Group ${groupNum} (c${groupNum})`
   }
-  if (card.cardType === 'list') {
-    return card.direction === 'reverse' ? 'List (Reverse)' : 'List'
-  }
   if (card.cardType === 'ordered_list') {
     return card.direction === 'reverse' ? 'Ordered (Reverse)' : 'Ordered'
   }
@@ -343,12 +340,11 @@ export function CardConfigPopover({
           <div
             role="group"
             aria-label="Answer format"
-            className="grid grid-cols-3 gap-0.5 rounded-lg border bg-muted/40 p-0.5"
+            className="grid grid-cols-2 gap-0.5 rounded-lg border bg-muted/40 p-0.5"
           >
             {(
               [
                 ['multiline', 'Multiline'],
-                ['list', 'Unordered'],
                 ['ordered_list', 'Ordered'],
               ] as Array<[ChildCardKind, string]>
             ).map(([kindVal, label]) => {

@@ -64,6 +64,7 @@ export interface FlashcardsHomeProps {
   onOpenQuizForScope: (scopeRemIds: string[]) => void
   onStartTeachBack?: (scope: TeachBackScope) => void
   onOpenRem: (remId: string) => void
+  onOpenRemSettings?: (remId: string) => void
   onOpenSchedulerSettings: () => void
   onOpenStatsSettings?: () => void
 }
@@ -85,6 +86,7 @@ export const FlashcardsHome = memo(function FlashcardsHome({
   onOpenQuizForScope,
   onStartTeachBack,
   onOpenRem,
+  onOpenRemSettings,
   onOpenSchedulerSettings,
   onOpenStatsSettings,
 }: FlashcardsHomeProps) {
@@ -715,6 +717,7 @@ export const FlashcardsHome = memo(function FlashcardsHome({
             decks={detailedForDecks.decks}
             onStartStudy={onStartStudy}
             onOpenRem={onOpenRem}
+            onOpenRemSettings={onOpenRemSettings}
             onToggleDeckDisabled={(remId, disabled) =>
               void setRemDeckDisabled(remId, disabled)
             }

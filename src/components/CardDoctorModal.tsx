@@ -28,6 +28,10 @@ import {
 import { useAiConfig } from '@/lib/ai/config'
 import { buildCardContext } from '@/lib/ai/contextBuilder'
 import { isAbortError } from '@/lib/ai/errors'
+import {
+  resolveAiSettingsForRem,
+  resolveSchedulerSettingsForRem,
+} from '@/lib/remSettings'
 import type { AppSettings } from '@/lib/settingsStore'
 import { cn } from '@/lib/utils'
 import type { Card, ExamPlan, Rem, RemReference } from '@/types/domain'
@@ -60,7 +64,17 @@ function CardDoctorModalBody({
   now,
   onApplied,
 }: Omit<CardDoctorModalProps, 'open'>) {
-  const aiConfig = useAiConfig()
+  const globalAiConfig = useAiConfig()
+  const effectiveAi = useMemo(
+    () => resolveAiSettingsForRem(allRems, card.remId, globalAiConfig),
+    [allRems, card.remId, globalAiConfig],
+  )
+  const effectiveScheduler = useMemo(
+    () =>
+      resolveSchedulerSettingsForRem(allRems, card.remId, settings.scheduler),
+    [allRems, card.remId, settings.scheduler],
+  )
+  const aiConfig = effectiveAi.config
   const [contextExpanded, setContextExpanded] = useState(false)
   const [loading, setLoading] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -85,7 +99,7 @@ function CardDoctorModalBody({
         examPlans,
         now,
         hideAnswerInPreview: false,
-        leechThreshold: settings.scheduler.leechThreshold,
+        leechThreshold: effectiveScheduler.settings.leechThreshold,
       }),
     [
       card,
@@ -93,7 +107,7 @@ function CardDoctorModalBody({
       remRefs,
       examPlans,
       now,
-      settings.scheduler.leechThreshold,
+      effectiveScheduler.settings.leechThreshold,
     ],
   )
 
@@ -133,6 +147,7 @@ function CardDoctorModalBody({
           appLanguage: settings.language,
           context: cardContext,
           card,
+          customInstructions: effectiveAi.customInstructions,
         },
         controller.signal,
       )

@@ -152,6 +152,7 @@ export async function gradeTypeInAnswerWithAi(
     allRems?: Rem[]
     config: AiProviderConfig
     appLanguage: SupportedLocale
+    customInstructions?: string | null
   },
   signal?: AbortSignal,
 ): Promise<SemanticGradeResult> {
@@ -194,6 +195,7 @@ export async function gradeTypeInAnswerWithAi(
   const systemPrompt = buildSemanticGradeSystemPrompt({
     config: params.config,
     appLanguage: params.appLanguage,
+    customInstructions: params.customInstructions,
   })
   const userPrompt = [
     `Question prompt: ${sanitizeTextForPrompt(params.prompt)}`,
@@ -297,6 +299,7 @@ export async function enrichExamItemsWithAiDistractors(
     includeScenarios: boolean
     config: AiProviderConfig
     appLanguage: SupportedLocale
+    customInstructions?: string | null
     rng?: () => number
   },
   signal?: AbortSignal,
@@ -334,7 +337,6 @@ export async function enrichExamItemsWithAiDistractors(
     if (!card) continue
     if (
       card.cardType === 'image_occlusion' ||
-      card.cardType === 'list' ||
       card.cardType === 'ordered_list' ||
       card.cardType === 'multiline'
     ) {
@@ -378,6 +380,7 @@ export async function enrichExamItemsWithAiDistractors(
     config: params.config,
     appLanguage: params.appLanguage,
     includeScenarios: params.includeScenarios,
+    customInstructions: params.customInstructions,
   })
 
   const suggestionByCardId = new Map<string, SmartDistractorSuggestion>()

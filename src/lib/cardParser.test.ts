@@ -292,7 +292,7 @@ describe('cardParser', () => {
     ])
   })
 
-  it('parses directional multiline, unordered list, and ordered list cards with nested hierarchy', () => {
+  it('parses directional multiline and ordered list cards with nested hierarchy (including legacy ::* aliases)', () => {
     const parent = makeRem('Mitosis phases <>1')
     const subtree = [
       makeRem('Prophase', { id: 'p', parentId: 'r1', orderKey: 'a0' }),
@@ -319,13 +319,25 @@ describe('cardParser', () => {
       answer: 'Mitosis phases',
     })
 
-    const listRev = parseRemToCards(makeRem('Noble gases <<*'), [
+    const multiRev = parseRemToCards(makeRem('Noble gases <<<'), [
       makeRem('Helium', { id: 'h', parentId: 'r1' }),
       makeRem('Neon', { id: 'n', parentId: 'r1' }),
     ])
-    expect(listRev).toHaveLength(1)
-    expect(listRev[0]).toMatchObject({
-      cardType: 'list',
+    expect(multiRev).toHaveLength(1)
+    expect(multiRev[0]).toMatchObject({
+      cardType: 'multiline',
+      direction: 'reverse',
+      prompt: 'Helium\nNeon',
+      answer: 'Noble gases',
+    })
+
+    const legacyRev = parseRemToCards(makeRem('Noble gases <<*'), [
+      makeRem('Helium', { id: 'h', parentId: 'r1' }),
+      makeRem('Neon', { id: 'n', parentId: 'r1' }),
+    ])
+    expect(legacyRev).toHaveLength(1)
+    expect(legacyRev[0]).toMatchObject({
+      cardType: 'multiline',
       direction: 'reverse',
       prompt: 'Helium\nNeon',
       answer: 'Noble gases',
@@ -339,18 +351,18 @@ describe('cardParser', () => {
     expect(multiBidi[1].cardType).toBe('multiline')
   })
 
-  it('rewrites direction and kind cleanly for multiline and list cards', () => {
+  it('rewrites direction and kind cleanly for multiline and ordered list cards', () => {
     expect(rewriteCardDirection('Steps ::1', 'reverse')).toBe('Steps <<1')
     expect(rewriteCardDirection('Steps <<1', 'bidirectional')).toBe('Steps <>1')
-    expect(rewriteCardDirection('Items <>*', 'forward')).toBe('Items ::*')
+    expect(rewriteCardDirection('Items <>*', 'forward')).toBe('Items :::')
     expect(rewriteCardDirection('Concept :::', 'bidirectional')).toBe('Concept <>>')
     expect(rewriteCardDirection('Concept <<<', 'forward')).toBe('Concept :::')
 
     expect(rewriteCardKindAndDirection('Steps :::', 'ordered_list', 'bidirectional')).toBe(
       'Steps <>1',
     )
-    expect(rewriteCardKindAndDirection('Steps <>1', 'list', 'reverse')).toBe(
-      'Steps <<*',
+    expect(rewriteCardKindAndDirection('Steps <>1', 'multiline', 'reverse')).toBe(
+      'Steps <<<',
     )
     expect(rewriteCardKindAndDirection('Steps <<*', 'multiline', 'forward')).toBe(
       'Steps :::',

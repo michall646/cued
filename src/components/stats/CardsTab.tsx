@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   Ban,
@@ -23,6 +23,10 @@ import { useIsAiConfigured } from '@/lib/ai/config'
 import { getCardKnowledge } from '@/lib/cardKnowledge'
 import { formatCardDueStatus } from '@/lib/docContext'
 import { stripBlockPrefix } from '@/lib/markdownParser'
+import {
+  buildRemByIdMap,
+  resolveSchedulerSettingsForRem,
+} from '@/lib/remSettings'
 import type { AppSettings } from '@/lib/settingsStore'
 import { buildBreadcrumbs, getDisabledDeckRemIds } from '@/lib/tree'
 import { cn } from '@/lib/utils'
@@ -59,7 +63,17 @@ export function CardsTab({
   const [doctorCard, setDoctorCard] = useState<Card | null>(null)
   const [doctorToast, setDoctorToast] = useState<string | null>(null)
 
-  const leechThreshold = settings.scheduler.leechThreshold
+  const remById = useMemo(() => buildRemByIdMap(allRems), [allRems])
+  const getCardLeechThreshold = useCallback(
+    (card: Card) =>
+      resolveSchedulerSettingsForRem(
+        allRems,
+        card.remId,
+        settings.scheduler,
+        remById,
+      ).settings.leechThreshold,
+    [allRems, settings.scheduler, remById],
+  )
 
   const activeCards = useMemo(
     () => allCards.filter((c) => c.deletedAt === null),
@@ -120,7 +134,8 @@ export function CardsTab({
         if (c.dueAt <= now || c.fsrsState === 'new') due += 1
         if (c.fsrsState === 'new' && c.reps === 0) fresh += 1
       }
-      if (leechThreshold > 0 && c.lapses >= leechThreshold) {
+      const threshold = getCardLeechThreshold(c)
+      if (threshold > 0 && c.lapses >= threshold) {
         leeches += 1
       }
     }
@@ -132,7 +147,7 @@ export function CardsTab({
       suspended,
       disabled,
     }
-  }, [activeCards, now, leechThreshold, disabledRemIds])
+  }, [activeCards, now, getCardLeechThreshold, disabledRemIds])
 
   const effectiveFilterKind: CardFilterKind =
     filterKind === 'disabled' && counts.disabled === 0 ? 'all' : filterKind
@@ -160,7 +175,8 @@ export function CardsTab({
           return false
         }
       } else if (effectiveFilterKind === 'leeches') {
-        if (leechThreshold <= 0 || card.lapses < leechThreshold) {
+        const threshold = getCardLeechThreshold(card)
+        if (threshold <= 0 || card.lapses < threshold) {
           return false
         }
       } else if (effectiveFilterKind === 'suspended') {
@@ -187,7 +203,7 @@ export function CardsTab({
     activeCards,
     effectiveFilterKind,
     now,
-    leechThreshold,
+    getCardLeechThreshold,
     cardDocMap,
     deckDocId,
     query,
@@ -468,7 +484,7 @@ export function CardsTab({
               const isDeckDisabled = disabledRemIds.has(card.remId)
               const knowledge = getCardKnowledge(card, now)
               const dueStatus = formatCardDueStatus(card, now)
-              const isLeech = isLeechCard(card, leechThreshold)
+              const isLeech = isLeechCard(card, getCardLeechThreshold(card))
               const isSelected = selectedIds.has(card.id)
               const isUnseen = card.reps === 0 && card.fsrsState === 'new'
               const dueLabel = isUnseen ? 'Ready' : dueStatus.label

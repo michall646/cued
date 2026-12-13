@@ -13,6 +13,7 @@ import {
   parseMarkdownTable,
 } from '@/lib/tableData'
 import { isValidRemColor } from '@/lib/remAppearance'
+import { normalizeRemSettings } from '@/lib/remSettings'
 import { extractTags } from '@/lib/referenceParser'
 import { enqueueOutboxChange } from '@/lib/sync/outbox'
 import { mergeHlcLists, unionById } from '@/lib/sync/syncMerge'
@@ -92,9 +93,15 @@ export function parseJsonBackup(rawJson: string): ParsedBackupPayload {
         .filter((s): s is CssSnippetRecord => s !== null)
     : []
 
+  const cards = obj.cards.map((c) =>
+    (c.cardType as string) === 'list'
+      ? { ...c, cardType: 'multiline' as const }
+      : c,
+  )
+
   return {
     rems: obj.rems,
-    cards: obj.cards,
+    cards,
     examPlans: Array.isArray(obj.examPlans) ? obj.examPlans : [],
     reviewLogs: Array.isArray(obj.reviewLogs) ? obj.reviewLogs : [],
     pomoLogs: Array.isArray(obj.pomoLogs) ? obj.pomoLogs : [],
@@ -137,6 +144,14 @@ export async function importJsonBackup(
       : {}),
     ...(r.deckDisabled !== undefined
       ? { deckDisabled: Boolean(r.deckDisabled) }
+      : {}),
+    ...(r.settings !== undefined
+      ? {
+          settings:
+            r.type === 'document' || r.type === 'folder'
+              ? normalizeRemSettings(r.settings)
+              : null,
+        }
       : {}),
     updatedHlc: typeof r.updatedHlc === 'string' && r.updatedHlc ? r.updatedHlc : fallbackHlc,
     deletedAt: r.deletedAt === undefined ? null : r.deletedAt,

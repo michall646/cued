@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { StructuredCardList } from '@/components/StructuredCardList'
 import type { StructuredCardItem } from '@/types/domain'
 
@@ -49,7 +49,7 @@ describe('StructuredCardList enhanced UX (#42)', () => {
     })
   })
 
-  it('supports checkable unordered list items across hidden preview and revealed state', () => {
+  it('supports checkable multiline items across hidden preview and revealed state', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     const root = createRoot(container)
@@ -59,7 +59,7 @@ describe('StructuredCardList enhanced UX (#42)', () => {
         <StructuredCardList
           items={SAMPLE_ITEMS.slice(0, 4)}
           fallbackText=""
-          variant="list"
+          variant="multiline"
           hiddenPreview
           checkable
         />,
@@ -83,7 +83,7 @@ describe('StructuredCardList enhanced UX (#42)', () => {
         <StructuredCardList
           items={SAMPLE_ITEMS.slice(0, 4)}
           fallbackText=""
-          variant="list"
+          variant="multiline"
           checkable
         />,
       )
@@ -96,42 +96,6 @@ describe('StructuredCardList enhanced UX (#42)', () => {
     expect(
       container.querySelector('[data-testid="list-selfcheck-status"]')?.textContent,
     ).toContain('1 / 4 checked')
-
-    act(() => {
-      root.unmount()
-    })
-  })
-
-  it('supports progressive group reveal via revealedGroupCount and onRevealNextGroup', () => {
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    const onRevealNextGroup = vi.fn()
-
-    act(() => {
-      root.render(
-        <StructuredCardList
-          items={SAMPLE_ITEMS}
-          fallbackText=""
-          variant="multiline"
-          hiddenPreview
-          revealedGroupCount={1}
-          onRevealNextGroup={onRevealNextGroup}
-        />,
-      )
-    })
-
-    expect(container.querySelector('[data-revealed-item="i1"]')).not.toBeNull()
-    expect(container.querySelector('[data-revealed-item="i2"]')).not.toBeNull()
-    expect(container.querySelector('[data-hidden-item="i3"]')).not.toBeNull()
-
-    const hiddenBtn = container.querySelector(
-      '[data-hidden-item="i3"] button',
-    ) as HTMLButtonElement
-    act(() => {
-      hiddenBtn.click()
-    })
-    expect(onRevealNextGroup).toHaveBeenCalledTimes(1)
 
     act(() => {
       root.unmount()
@@ -178,7 +142,7 @@ describe('StructuredCardList enhanced UX (#42)', () => {
         <StructuredCardList
           items={SAMPLE_ITEMS.slice(0, 4)}
           fallbackText=""
-          variant="list"
+          variant="multiline"
           hiddenPreview
           checkable
           accentColor="sky"

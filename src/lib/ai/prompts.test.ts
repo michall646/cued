@@ -11,12 +11,17 @@ import {
   buildPostRevealTutorSystemPrompt,
   buildPreRevealTutorSystemPrompt,
   buildSelectionTutorSystemPrompt,
+  buildSemanticGradeSystemPrompt,
+  buildSmartDistractorsSystemPrompt,
+  buildTeachBackGapCardsSystemPrompt,
+  buildTeachBackSystemPrompt,
   extractBulletNoteSuggestion,
   extractSuggestedCardText,
   getPostRevealQuickActions,
   getPreRevealQuickActions,
   getSelectionTutorQuickActions,
 } from '@/lib/ai/prompts'
+import { resolveAiSettingsForRem } from '@/lib/remSettings'
 import type { Card, Rem } from '@/types/domain'
 
 function makeContext() {
@@ -263,5 +268,93 @@ describe('AI tutor prompts & write-back extractors', () => {
       'Give analogy',
       'Check understanding',
     ])
+  })
+
+  it('injects folder/deck customInstructions and resolved responseLanguage across prompt builders', () => {
+    const context = makeContext()
+    const englishFolder: Rem = {
+      id: 'eng-folder',
+      parentId: null,
+      orderKey: 'a0',
+      type: 'folder',
+      content: 'English',
+      portalTargetId: null,
+      isPinned: false,
+      collapsed: false,
+      tags: [],
+      settings: {
+        ai: {
+          responseLanguage: 'en',
+          tutorStyle: 'detailed',
+          customInstructions: 'Give CEFR C1 examples.',
+        },
+      },
+      createdAt: 0,
+      updatedHlc: '000000010-t',
+      deletedAt: null,
+    }
+    const deckDoc: Rem = {
+      ...englishFolder,
+      id: 'd1',
+      parentId: 'eng-folder',
+      type: 'document',
+      content: 'Phrasal Verbs',
+      settings: undefined,
+    }
+    const globalPolish = { ...DEFAULT_AI_CONFIG, responseLanguage: 'pl' as const }
+    const resolved = resolveAiSettingsForRem(
+      [englishFolder, deckDoc],
+      'd1',
+      globalPolish,
+    )
+
+    const prePrompt = buildPreRevealTutorSystemPrompt({
+      config: resolved.config,
+      appLanguage: 'pl',
+      context,
+      customInstructions: resolved.customInstructions,
+    })
+    expect(prePrompt).toContain('Respond in English.')
+    expect(prePrompt).toContain('thorough explanations')
+    expect(prePrompt).toContain(
+      'Additional folder/deck instructions from the student: Give CEFR C1 examples.',
+    )
+
+    const gradePrompt = buildSemanticGradeSystemPrompt({
+      config: resolved.config,
+      appLanguage: 'pl',
+      customInstructions: resolved.customInstructions,
+    })
+    expect(gradePrompt).toContain('Respond in English.')
+    expect(gradePrompt).toContain('Give CEFR C1 examples.')
+
+    const distractorsPrompt = buildSmartDistractorsSystemPrompt({
+      config: resolved.config,
+      appLanguage: 'pl',
+      includeScenarios: false,
+      customInstructions: resolved.customInstructions,
+    })
+    expect(distractorsPrompt).toContain('Respond in English.')
+    expect(distractorsPrompt).toContain('Give CEFR C1 examples.')
+
+    const teachBackPrompt = buildTeachBackSystemPrompt({
+      config: resolved.config,
+      appLanguage: 'pl',
+      title: 'Phrasal Verbs',
+      scopeLabel: 'Document',
+      examCountdown: null,
+      contextText: 'notes',
+      customInstructions: resolved.customInstructions,
+    })
+    expect(teachBackPrompt).toContain('Respond in English.')
+    expect(teachBackPrompt).toContain('Give CEFR C1 examples.')
+
+    const gapPrompt = buildTeachBackGapCardsSystemPrompt({
+      config: resolved.config,
+      appLanguage: 'pl',
+      customInstructions: resolved.customInstructions,
+    })
+    expect(gapPrompt).toContain('Respond in English.')
+    expect(gapPrompt).toContain('Give CEFR C1 examples.')
   })
 })

@@ -16,12 +16,10 @@ interface StructuredCardListProps {
   fallbackText: string
   variant: StructuredCardVariant
   revealedStepCount?: number
-  revealedGroupCount?: number
   hiddenPreview?: boolean
   checkable?: boolean
   compact?: boolean
   accentColor?: RemColor | null
-  onRevealNextGroup?: () => void
 }
 
 const SKELETON_WIDTHS = ['w-36', 'w-48', 'w-28', 'w-40', 'w-32', 'w-44']
@@ -81,12 +79,10 @@ export function StructuredCardList({
   fallbackText,
   variant,
   revealedStepCount,
-  revealedGroupCount,
   hiddenPreview = false,
   checkable = false,
   compact = false,
   accentColor = null,
-  onRevealNextGroup,
 }: StructuredCardListProps) {
   const colorCfg = getRemColorConfig(accentColor)
   const topBulletDotClass = colorCfg ? cn(colorCfg.swatchClass, 'opacity-85') : undefined
@@ -217,15 +213,6 @@ export function StructuredCardList({
     )
   }
 
-  // Group items by top-level bullet so multiline progressive reveal can reveal whole point groups
-  const groups = groupOrderedSteps(resolved)
-  const itemGroupIndex = new Map<string, number>()
-  for (const g of groups) {
-    for (const row of g.rows) {
-      itemGroupIndex.set(row.remId, g.stepIndex)
-    }
-  }
-
   const checkedMap = checkedByScope[scopeKey] ?? {}
   const checkedCount = resolved.filter((item) => checkedMap[item.remId]).length
 
@@ -243,17 +230,16 @@ export function StructuredCardList({
   }
 
   const maxHiddenRows = 6
-  const showAllHidden =
-    checkable || revealedGroupCount !== undefined || resolved.length <= maxHiddenRows
+  const showAllHidden = checkable || resolved.length <= maxHiddenRows
   const visibleItems =
-    hiddenPreview && !showAllHidden && (!revealedGroupCount || revealedGroupCount === 0)
+    hiddenPreview && !showAllHidden
       ? resolved.slice(0, maxHiddenRows)
       : resolved
   const hiddenOverflowCount = resolved.length - visibleItems.length
 
   return (
     <div className="space-y-2">
-      {checkable && variant === 'list' && (
+      {checkable && variant === 'multiline' && (
         <div
           data-testid="list-selfcheck-status"
           className="flex items-center justify-between text-[11px] text-muted-foreground"
@@ -272,18 +258,13 @@ export function StructuredCardList({
 
       <ul className={cn('relative', spaceClass)} data-structured-list={variant}>
         {visibleItems.map((item, idx) => {
-          const groupIdx = itemGroupIndex.get(item.remId) ?? 0
-          const isGroupRevealed =
-            !hiddenPreview ||
-            (revealedGroupCount !== undefined && groupIdx < revealedGroupCount)
-
           const normalizedDepth = Math.max(0, item.depth - minDepth)
           const nextItem = resolved[idx + 1]
           const hasChildren =
             nextItem !== undefined && nextItem.depth > item.depth
           const isChecked = Boolean(checkedMap[item.remId])
 
-          if (!isGroupRevealed) {
+          if (hiddenPreview) {
             const widthClass =
               SKELETON_WIDTHS[(idx + item.depth) % SKELETON_WIDTHS.length]
             return (
@@ -300,7 +281,7 @@ export function StructuredCardList({
                 }
               >
                 <IndentGuides depth={normalizedDepth} offsetRem={0.2} />
-                {checkable && variant === 'list' ? (
+                {checkable && variant === 'multiline' ? (
                   <button
                     type="button"
                     aria-pressed={isChecked}
@@ -336,21 +317,6 @@ export function StructuredCardList({
                       )}
                     />
                   </button>
-                ) : onRevealNextGroup ? (
-                  <button
-                    type="button"
-                    onClick={onRevealNextGroup}
-                    title="Click to reveal next point"
-                    className="flex items-center gap-2.5 py-1.5 sm:py-0.5 text-left hover:opacity-85 transition-opacity cursor-pointer"
-                  >
-                    <GeometricBullet depth={item.depth} dotClass={topBulletDotClass} />
-                    <span
-                      className={cn(
-                        'inline-block h-2.5 rounded-full bg-muted/80',
-                        widthClass,
-                      )}
-                    />
-                  </button>
                 ) : (
                   <div className="flex items-center gap-2.5 py-0.5">
                     <GeometricBullet depth={item.depth} dotClass={topBulletDotClass} />
@@ -371,10 +337,7 @@ export function StructuredCardList({
               key={item.remId}
               data-revealed-item={item.remId}
               data-structured-depth={item.depth}
-              className={cn(
-                'relative flex items-start gap-2.5',
-                revealedGroupCount !== undefined && 'study-reveal-enter',
-              )}
+              className="relative flex items-start gap-2.5"
               style={
                 {
                   '--structured-depth': String(item.depth),
@@ -383,7 +346,7 @@ export function StructuredCardList({
               }
             >
               <IndentGuides depth={normalizedDepth} offsetRem={0.2} />
-              {checkable && variant === 'list' ? (
+              {checkable && variant === 'multiline' ? (
                 <button
                   type="button"
                   aria-pressed={isChecked}

@@ -10,6 +10,7 @@ import {
   PauseCircle,
   PlayCircle,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { RemIcon } from '@/components/RemIcon'
@@ -30,6 +31,7 @@ export interface DecksTabProps {
   ) => void
   onViewDeckStats: (remId: string) => void
   onOpenRem?: (remId: string) => void
+  onOpenRemSettings?: (remId: string) => void
   onToggleDeckDisabled?: (remId: string, disabled: boolean) => void
 }
 
@@ -53,6 +55,7 @@ export function DecksTab({
   onStartStudy,
   onViewDeckStats,
   onOpenRem,
+  onOpenRemSettings,
   onToggleDeckDisabled,
 }: DecksTabProps) {
   const [query, setQuery] = useState('')
@@ -367,9 +370,17 @@ export function DecksTab({
                           {folderInheritedFromTitle ? 'Parent off' : 'Disabled'}
                         </span>
                       )}
+                      {(groupDecks[0]?.folderCustomSettingsCount ?? 0) > 0 && (
+                        <span
+                          title={`${groupDecks[0]?.folderCustomSettingsCount} custom folder settings`}
+                          className="inline-flex items-center gap-0.5 rounded-full bg-primary/12 text-primary px-1.5 py-0 text-[10px] font-medium shrink-0"
+                        >
+                          <SlidersHorizontal className="size-2.5" />
+                        </span>
+                      )}
                     </button>
 
-                    {onToggleDeckDisabled && folderRemId && (
+                    {(onToggleDeckDisabled || onOpenRemSettings) && folderRemId && (
                       <Button
                         type="button"
                         variant="ghost"
@@ -444,13 +455,23 @@ export function DecksTab({
                               )}
                             />
                             <div className="min-w-0 flex-1">
-                              <div
-                                className={cn(
-                                  'text-sm font-medium truncate',
-                                  deck.isDisabled && 'text-muted-foreground',
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <div
+                                  className={cn(
+                                    'text-sm font-medium truncate',
+                                    deck.isDisabled && 'text-muted-foreground',
+                                  )}
+                                >
+                                  {deck.title}
+                                </div>
+                                {(deck.customSettingsCount ?? 0) > 0 && (
+                                  <span
+                                    title={`${deck.customSettingsCount} custom deck settings`}
+                                    className="inline-flex items-center text-primary/80 shrink-0"
+                                  >
+                                    <SlidersHorizontal className="size-3" />
+                                  </span>
                                 )}
-                              >
-                                {deck.title}
                               </div>
                               {!showGroupHeader && deck.folderPath.length > 0 && (
                                 <div className="text-[11px] text-muted-foreground truncate">
@@ -583,7 +604,7 @@ export function DecksTab({
                                 </Button>
                               )}
 
-                              {onToggleDeckDisabled && (
+                              {(onToggleDeckDisabled || onOpenRemSettings) && (
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -626,7 +647,7 @@ export function DecksTab({
         </div>
       )}
 
-      {menuState && onToggleDeckDisabled && (
+      {menuState && (onToggleDeckDisabled || onOpenRemSettings) && (
         <FloatingPortal>
           <div
             ref={menuRef}
@@ -636,105 +657,144 @@ export function DecksTab({
             className="w-56 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl z-50 space-y-0.5"
           >
             {menuState.kind === 'deck' ? (
-              menuState.deck.disabledByFolderId ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onToggleDeckDisabled(menuState.deck.disabledByFolderId!, false)
-                    setMenuState(null)
-                  }}
-                  className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
-                >
-                  <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-medium truncate">
-                      Enable folder &ldquo;
-                      {menuState.deck.disabledByFolderTitle || 'Untitled'}
-                      &rdquo;
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Disabled via parent folder
-                    </div>
-                  </div>
-                </button>
-              ) : menuState.deck.selfDisabled ? (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onToggleDeckDisabled(menuState.deck.remId, false)
-                    setMenuState(null)
-                  }}
-                  className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
-                >
-                  <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-medium">Enable deck</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Resume in study queues
-                    </div>
-                  </div>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    onToggleDeckDisabled(menuState.deck.remId, true)
-                    setMenuState(null)
-                  }}
-                  className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
-                >
-                  <PauseCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
-                  <div className="min-w-0">
-                    <div className="font-medium">Disable deck</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      Pause from study queues
-                    </div>
-                  </div>
-                </button>
-              )
-            ) : menuState.inheritedFromTitle ? (
-              <div className="px-2.5 py-2 text-xs text-muted-foreground">
-                Disabled via &ldquo;{menuState.inheritedFromTitle}&rdquo;
-              </div>
-            ) : menuState.selfDisabled ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onToggleDeckDisabled(menuState.folderRemId, false)
-                  setMenuState(null)
-                }}
-                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
-              >
-                <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-medium">Enable folder</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Resume all decks in folder
-                  </div>
-                </div>
-              </button>
+              <>
+                {onOpenRemSettings && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onOpenRemSettings(menuState.deck.remId)
+                      setMenuState(null)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                  >
+                    <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                    <span>Deck settings</span>
+                  </button>
+                )}
+                {onToggleDeckDisabled &&
+                  (menuState.deck.disabledByFolderId ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleDeckDisabled(
+                          menuState.deck.disabledByFolderId!,
+                          false,
+                        )
+                        setMenuState(null)
+                      }}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">
+                          Enable folder &ldquo;
+                          {menuState.deck.disabledByFolderTitle || 'Untitled'}
+                          &rdquo;
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Disabled via parent folder
+                        </div>
+                      </div>
+                    </button>
+                  ) : menuState.deck.selfDisabled ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleDeckDisabled(menuState.deck.remId, false)
+                        setMenuState(null)
+                      }}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-medium">Enable deck</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Resume in study queues
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleDeckDisabled(menuState.deck.remId, true)
+                        setMenuState(null)
+                      }}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <PauseCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-medium">Disable deck</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Pause from study queues
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+              </>
             ) : (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onToggleDeckDisabled(menuState.folderRemId, true)
-                  setMenuState(null)
-                }}
-                className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
-              >
-                <PauseCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
-                <div className="min-w-0">
-                  <div className="font-medium">Disable folder</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Pause all decks in folder
-                  </div>
-                </div>
-              </button>
+              <>
+                {onOpenRemSettings && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onOpenRemSettings(menuState.folderRemId)
+                      setMenuState(null)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                  >
+                    <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                    <span>Folder settings</span>
+                  </button>
+                )}
+                {onToggleDeckDisabled &&
+                  (menuState.inheritedFromTitle ? (
+                    <div className="px-2.5 py-2 text-xs text-muted-foreground">
+                      Disabled via &ldquo;{menuState.inheritedFromTitle}&rdquo;
+                    </div>
+                  ) : menuState.selfDisabled ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleDeckDisabled(menuState.folderRemId, false)
+                        setMenuState(null)
+                      }}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <PlayCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-medium">Enable folder</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Resume all decks in folder
+                        </div>
+                      </div>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleDeckDisabled(menuState.folderRemId, true)
+                        setMenuState(null)
+                      }}
+                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <PauseCircle className="size-3.5 mt-0.5 text-muted-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-medium">Disable folder</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Pause all decks in folder
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+              </>
             )}
           </div>
         </FloatingPortal>

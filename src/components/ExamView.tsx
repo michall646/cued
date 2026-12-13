@@ -62,7 +62,17 @@ import {
   type ExamModeOption,
 } from '@/lib/examEngine'
 import { t } from '@/lib/i18n'
-import type { SupportedLocale } from '@/lib/settingsStore'
+import {
+  buildRemByIdMap,
+  resolveAiSettingsForRem,
+  resolveAiSettingsForScope,
+  resolveSchedulerSettingsForRem,
+} from '@/lib/remSettings'
+import {
+  DEFAULT_SETTINGS,
+  type SchedulerSettings,
+  type SupportedLocale,
+} from '@/lib/settingsStore'
 import { extractAncestorContext } from '@/lib/ancestorContext'
 import { getRemColorConfig, resolveNoteColor } from '@/lib/remAppearance'
 import {
@@ -89,6 +99,7 @@ interface ExamViewProps {
   examPlans: ExamPlan[]
   trackingEnabled?: boolean
   appLanguage?: SupportedLocale
+  schedulerSettings?: SchedulerSettings
   initialTab?: ExamTab
   activeTab?: ExamTab
   onTabChange?: (tab: ExamTab) => void
@@ -124,6 +135,7 @@ export const ExamView = memo(function ExamView({
   examPlans,
   trackingEnabled = true,
   appLanguage = 'en',
+  schedulerSettings = DEFAULT_SETTINGS.scheduler,
   initialTab = 'scheduler',
   activeTab: controlledActiveTab,
   onTabChange,
@@ -402,6 +414,11 @@ export const ExamView = memo(function ExamView({
       aiAbortRef.current = controller
       setPreparingAiQuiz(true)
       try {
+        const scopeAi = resolveAiSettingsForScope(
+          allRems,
+          selectedScopeIds,
+          aiConfig,
+        )
         const enriched = await enrichExamItemsWithAiDistractors(
           {
             items: created.items,
@@ -409,8 +426,9 @@ export const ExamView = memo(function ExamView({
             allRems,
             quizMode: mode,
             includeScenarios: aiIncludeScenarios,
-            config: aiConfig,
+            config: scopeAi.config,
             appLanguage,
+            customInstructions: scopeAi.customInstructions,
           },
           controller.signal,
         )
@@ -499,6 +517,11 @@ export const ExamView = memo(function ExamView({
     setGradingTypeIn(true)
 
     try {
+      const cardAi = resolveAiSettingsForRem(
+        allRems,
+        currentItemCard?.remId ?? null,
+        aiConfig,
+      )
       const result = await gradeTypeInAnswerWithAi(
         {
           prompt: currentItem.prompt,
@@ -506,8 +529,9 @@ export const ExamView = memo(function ExamView({
           userAnswer: typeInDraft,
           card: currentItemCard,
           allRems,
-          config: aiConfig,
+          config: cardAi.config,
           appLanguage,
+          customInstructions: cardAi.customInstructions,
         },
         controller.signal,
       )
@@ -1567,9 +1591,6 @@ export const ExamView = memo(function ExamView({
                 const isForwardMultiline =
                   currentItemCard?.cardType === 'multiline' &&
                   currentItemCard.direction === 'forward'
-                const isForwardList =
-                  currentItemCard?.cardType === 'list' &&
-                  currentItemCard.direction === 'forward'
 
                 return (
                   <div className="space-y-4">
@@ -1601,23 +1622,6 @@ export const ExamView = memo(function ExamView({
                           items={currentItemCard?.items}
                           fallbackText={currentItem.expectedAnswer}
                           variant="multiline"
-                          hiddenPreview
-                          accentColor={currentItemNoteColor}
-                        />
-                      </div>
-                    )}
-
-                    {isForwardList && !recallRevealed && (
-                      <div
-                        className={cn(
-                          'border-l-2 pl-3.5 pt-0.5 text-base text-foreground/90',
-                          currentItemColorCfg?.leftBorderClass ?? 'border-primary/20',
-                        )}
-                      >
-                        <StructuredCardList
-                          items={currentItemCard?.items}
-                          fallbackText={currentItem.expectedAnswer}
-                          variant="list"
                           hiddenPreview
                           checkable
                           accentColor={currentItemNoteColor}
@@ -1682,7 +1686,7 @@ export const ExamView = memo(function ExamView({
                                 items={currentItemCard.items}
                                 fallbackText={currentItem.expectedAnswer}
                                 variant={currentItemCard.cardType}
-                                checkable={currentItemCard.cardType === 'list'}
+                                checkable={currentItemCard.cardType === 'multiline'}
                                 accentColor={currentItemNoteColor}
                               />
                             </div>
@@ -1774,25 +1778,33 @@ export const ExamView = memo(function ExamView({
                           const count = await markMissedCardsAsForgot(
                             items,
                             allCards,
+                            { allRems, schedulerSettings },
                           )
                           setSrsAppliedCount(count)
                         } else {
                           const cardById = new Map(
                             allCards.map((c) => [c.id, c]),
                           )
+                          const remById = buildRemByIdMap(allRems)
                           const uniqueMissedIds = new Set(missedCardIds)
                           let count = 0
                           for (const cardId of uniqueMissedIds) {
                             const card = cardById.get(cardId)
                             if (!card || card.deletedAt !== null) continue
+                            const cardSched = resolveSchedulerSettingsForRem(
+                              allRems,
+                              card.remId,
+                              schedulerSettings,
+                              remById,
+                            ).settings
                             await recordCardReview(
                               card,
                               1,
                               0,
                               undefined,
-                              undefined,
-                              0,
-                              'suspend',
+                              cardSched,
+                              cardSched.leechThreshold,
+                              cardSched.leechAction,
                               { trackingEnabled: false },
                             )
                             count += 1

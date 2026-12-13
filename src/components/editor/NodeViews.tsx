@@ -17,7 +17,6 @@ import {
   ChevronRight,
   GripVertical,
   Link2,
-  List,
   ListOrdered,
   Plus,
   Trash2,
@@ -57,7 +56,6 @@ type CardDirectionKind =
   | 'multiline'
   | 'multiline_reverse'
   | 'multiline_bidi'
-  | 'list'
   | 'ordered_list'
 
 function DisabledDirectionIcon({
@@ -134,16 +132,6 @@ function DisabledDirectionIcon({
             <path d="m16 16-4 4-4-4" />
           </>
         )}
-        {direction === 'list' && (
-          <>
-            <path d="M8 6h13" />
-            <path d="M8 12h13" />
-            <path d="M8 18h13" />
-            <path d="M3 6h.01" />
-            <path d="M3 12h.01" />
-            <path d="M3 18h.01" />
-          </>
-        )}
         {direction === 'ordered_list' && (
           <>
             <path d="M10 6h11" />
@@ -192,45 +180,39 @@ export function CardDelimiterView(props: NodeViewProps) {
     op === '<>1'
 
   const directionLabel: CardDirectionKind =
-    cardKind === 'list'
-      ? 'list'
-      : cardKind === 'ordered_list'
-        ? 'ordered_list'
-        : cardKind === 'multiline'
-          ? isReverse
-            ? 'multiline_reverse'
-            : isBidi
-              ? 'multiline_bidi'
-              : 'multiline'
-          : isReverse
-            ? 'reverse'
-            : isBidi
-              ? 'bidirectional'
-              : 'forward'
+    cardKind === 'ordered_list'
+      ? 'ordered_list'
+      : cardKind === 'multiline'
+        ? isReverse
+          ? 'multiline_reverse'
+          : isBidi
+            ? 'multiline_bidi'
+            : 'multiline'
+        : isReverse
+          ? 'reverse'
+          : isBidi
+            ? 'bidirectional'
+            : 'forward'
 
   const Icon =
-    cardKind === 'list'
-      ? List
-      : cardKind === 'ordered_list'
-        ? ListOrdered
-        : cardKind === 'multiline'
-          ? isReverse
-            ? ArrowUp
-            : isBidi
-              ? ArrowUpDown
-              : ArrowDown
-          : isReverse
-            ? ArrowLeft
-            : isBidi
-              ? ArrowLeftRight
-              : ArrowRight
+    cardKind === 'ordered_list'
+      ? ListOrdered
+      : cardKind === 'multiline'
+        ? isReverse
+          ? ArrowUp
+          : isBidi
+            ? ArrowUpDown
+            : ArrowDown
+        : isReverse
+          ? ArrowLeft
+          : isBidi
+            ? ArrowLeftRight
+            : ArrowRight
 
   const kindDescription =
-    cardKind === 'list'
-      ? `unordered list${isReverse ? ' (reverse)' : isBidi ? ' (bidirectional)' : ''}`
-      : cardKind === 'ordered_list'
-        ? `ordered list${isReverse ? ' (reverse)' : isBidi ? ' (bidirectional)' : ''}`
-        : directionLabel
+    cardKind === 'ordered_list'
+      ? `ordered list${isReverse ? ' (reverse)' : isBidi ? ' (bidirectional)' : ''}`
+      : directionLabel
 
   return (
     <NodeViewWrapper
@@ -277,10 +259,10 @@ export function CardDelimiterView(props: NodeViewProps) {
         ) : (
           <Icon className="size-3.5" />
         )}
-        {(cardKind === 'list' || cardKind === 'ordered_list') && isReverse && (
+        {cardKind === 'ordered_list' && isReverse && (
           <ArrowLeft className="size-2.5 opacity-80" />
         )}
-        {(cardKind === 'list' || cardKind === 'ordered_list') && isBidi && (
+        {cardKind === 'ordered_list' && isBidi && (
           <ArrowLeftRight className="size-2.5 opacity-80" />
         )}
         {isChildCard && childCount > 0 && (

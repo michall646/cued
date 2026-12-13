@@ -4,6 +4,7 @@ import {
   type QueueDeferralReason,
 } from '@/db/cardRepository'
 import { DEFAULT_SETTINGS, type SchedulerSettings } from '@/lib/settingsStore'
+import { countRemSettingsOverrides } from '@/lib/remSettings'
 import {
   buildBreadcrumbs,
   collectSubtreeIds,
@@ -152,6 +153,8 @@ export interface DeckKnowledgeStat {
   selfDisabled: boolean
   disabledByFolderId: string | null
   disabledByFolderTitle: string | null
+  customSettingsCount?: number
+  folderCustomSettingsCount?: number
   masteryPercent: number
   avgRetrievabilityPercent: number
   knowledgeScorePercent: number
@@ -1030,6 +1033,10 @@ export function computeDetailedStats(input: DetailedStatsInput): DetailedStats {
       disabledByFolderTitle: disabledState.inheritedFrom
         ? disabledState.inheritedFrom.content.trim() || 'Untitled'
         : null,
+      customSettingsCount: countRemSettingsOverrides(doc.settings).total,
+      folderCustomSettingsCount: leafFolder
+        ? countRemSettingsOverrides(leafFolder.settings).total
+        : 0,
       masteryPercent,
       avgRetrievabilityPercent,
       knowledgeScorePercent,
@@ -1476,7 +1483,6 @@ export function computeDetailedStats(input: DetailedStatsInput): DetailedStats {
     basic: 0,
     cloze: 0,
     multiline: 0,
-    list: 0,
     ordered_list: 0,
     image_occlusion: 0,
     table: 0,
@@ -1501,7 +1507,9 @@ export function computeDetailedStats(input: DetailedStatsInput): DetailedStats {
   }
 
   for (const c of scopedCards) {
-    cardTypeCounts[c.cardType] += 1
+    const cardType: CardType =
+      (c.cardType as string) === 'list' ? 'multiline' : c.cardType
+    cardTypeCounts[cardType] += 1
     directionCounts[c.direction] += 1
 
     if (c.suspended) {
@@ -1604,7 +1612,6 @@ export function computeDetailedStats(input: DetailedStatsInput): DetailedStats {
       ['basic', 'Basic'],
       ['cloze', 'Cloze'],
       ['multiline', 'Multiline'],
-      ['list', 'List'],
       ['ordered_list', 'Ordered List'],
       ['image_occlusion', 'Image Occlusion'],
       ['table', 'Table'],

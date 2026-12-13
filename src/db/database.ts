@@ -52,6 +52,19 @@ class OpenCardDatabase extends Dexie {
       mediaAssets: 'id, createdAt',
     })
 
+    this.version(4)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx
+          .table('cards')
+          .toCollection()
+          .modify((card: { cardType?: string }) => {
+            if (card.cardType === 'list') {
+              card.cardType = 'multiline'
+            }
+          })
+      })
+
     registerOutboxWriter((items) => this.syncOutbox.bulkPut(items))
 
     const trackedTables: Array<[EntityTable<{ id: string }, 'id'>, TrackedOutboxEntity]> = [

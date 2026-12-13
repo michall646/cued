@@ -105,7 +105,7 @@ describe('cardGen validation and parsing', () => {
     expect(multi.isValid).toBe(true)
     expect(multi.parsedSpecs[0].cardType).toBe('ordered_list')
 
-    const missingChildren = validateProposedCard('Three meninges ::*', [])
+    const missingChildren = validateProposedCard('Three meninges :::', [])
     expect(missingChildren.isValid).toBe(false)
     expect(missingChildren.validationError).toContain('child bullet')
 
@@ -123,7 +123,7 @@ describe('cardGen validation and parsing', () => {
       '    {"front": "Repolarization", "back": "K+ efflux", "direction": "bidirectional"},',
       '    {"content": "Phases of AP :::", "children": ["- Depolarization", "- Repolarization"]},',
       '    {"content": "Invalid plain line without delimiter", "children": []},',
-      '    {"content": "Empty multiline ::*", "children": []},',
+      '    {"content": "Empty multiline :::", "children": []},',
       '  ]',
       '}',
       '```',
@@ -147,7 +147,7 @@ describe('cardGen validation and parsing', () => {
       'Here are some flashcards for your notes:',
       '- Resting membrane potential :: -70 mV',
       '- The {{c1::Na+/K+ ATPase}} pumps 3 Na+ out and 2 K+ in.',
-      'Ion channels involved ::*',
+      'Ion channels involved :::',
       '  - Voltage-gated Na+ channel',
       '  - Voltage-gated K+ channel',
       '- Invalid bullet without card syntax',
@@ -158,7 +158,7 @@ describe('cardGen validation and parsing', () => {
     expect(result.proposals).toHaveLength(3)
     expect(result.proposals[0].content).toBe('Resting membrane potential :: -70 mV')
     expect(result.proposals[1].parsedSpecs[0].cardType).toBe('cloze')
-    expect(result.proposals[2].content).toBe('Ion channels involved ::*')
+    expect(result.proposals[2].content).toBe('Ion channels involved :::')
     expect(result.proposals[2].children).toEqual([
       'Voltage-gated Na+ channel',
       'Voltage-gated K+ channel',

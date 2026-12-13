@@ -114,10 +114,10 @@ const ORDERED_DOT_ABSORB_OPS = new Set(['::1', '<<1', '<>1'])
 const DELIMITER_UPGRADES: Partial<
   Record<CardOperator, Record<string, CardOperator>>
 > = {
-  '::': { ':': ':::', '*': '::*', '1': '::1' },
+  '::': { ':': ':::', '1': '::1' },
   '>>': { '>': '>>>' },
-  '<<': { '<': '<<<', '*': '<<*', '1': '<<1' },
-  '<>': { '>': '<>>', '*': '<>*', '1': '<>1' },
+  '<<': { '<': '<<<', '1': '<<1' },
+  '<>': { '>': '<>>', '1': '<>1' },
 }
 
 interface CardDelimiterPluginState {
@@ -269,7 +269,7 @@ export const CardDelimiterNode = Node.create({
   addInputRules() {
     return [
       new InputRule({
-        find: /\s?(:::|>>>|<<<|<>>|::\*|<<\*|<>\*|::1|<<1|<>1|↓|↑|↕)$/,
+        find: /\s?(:::|>>>|<<<|<>>|::1|<<1|<>1|↓|↑|↕)$/,
         undoable: false,
         handler: ({ state, range, match }) => {
           const $from = state.doc.resolve(range.from)

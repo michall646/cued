@@ -165,7 +165,6 @@ export function exportCardsToAnkiDelimited(params: {
     const structuredCards = exportable.filter(
       (c) =>
         c.cardType === 'multiline' ||
-        c.cardType === 'list' ||
         c.cardType === 'ordered_list',
     )
     if (structuredCards.length > 0) {

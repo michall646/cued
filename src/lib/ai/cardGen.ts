@@ -124,7 +124,7 @@ export function validateProposedCard(
       parsedSpecs: [],
       isValid: false,
       validationError:
-        'Multiline/list cards (:::, ::*, ::1) require at least one child bullet.',
+        'Multiline/ordered list cards (:::, ::1) require at least one child bullet.',
     }
   }
 
@@ -810,6 +810,7 @@ export async function requestAiCardGeneration(
     style: AiCardGenStyle
     count: number
     focusHint?: string
+    customInstructions?: string | null
   },
   signal?: AbortSignal,
 ): Promise<AiCardGenParseResult> {
@@ -835,6 +836,7 @@ export async function requestAiCardDoctor(
     appLanguage: SupportedLocale
     context: BuiltAiContext
     card: Card
+    customInstructions?: string | null
   },
   signal?: AbortSignal,
 ): Promise<AiCardDoctorDiagnosis> {

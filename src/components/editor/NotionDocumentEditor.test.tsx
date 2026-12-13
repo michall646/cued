@@ -955,12 +955,13 @@ describe('NotionDocumentEditor React integration', () => {
       container.querySelector('[data-rem-id="b2"] [data-rem-group]'),
     ).toBeTruthy()
 
-    // 5. Select third bullet and insert Ordered List (::1), then Unordered List (::*)
+    // 5. Select third bullet and insert Ordered List (::1), then switch back to Multiline (:::)
     const p3 = container.querySelector('[data-rem-id="b3"] p')!
     placeCaretEnd(p3)
     await act(async () => {
       cardsMenuBtn.click()
     })
+    expect(document.body.querySelector('[data-toolbar-item="card-list"]')).toBeNull()
     await act(async () => {
       ;(
         document.body.querySelector(
@@ -981,7 +982,7 @@ describe('NotionDocumentEditor React integration', () => {
     await act(async () => {
       ;(
         document.body.querySelector(
-          '[data-toolbar-item="card-list"]',
+          '[data-toolbar-item="card-multi"]',
         ) as HTMLButtonElement
       ).click()
     })
@@ -989,7 +990,7 @@ describe('NotionDocumentEditor React integration', () => {
       container
         .querySelector('[data-rem-id="b3"] [data-card-delimiter-btn]')
         ?.getAttribute('data-direction'),
-    ).toBe('list')
+    ).toBe('multiline')
 
     // 6. Cloze wraps selected text
     const p1 = container.querySelector('[data-rem-id="b1"] p')!

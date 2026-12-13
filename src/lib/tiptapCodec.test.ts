@@ -172,15 +172,12 @@ describe('tiptapCodec', () => {
     expect(blockDoc.content?.[0]?.type).toBe('imageBlock')
   })
 
-  it('round-trips directional multiline, unordered list, and ordered list delimiters', () => {
+  it('round-trips directional multiline and ordered list delimiters', () => {
     const samples = [
       'Concept :::',
       'Concept >>>',
       'Concept <<<',
       'Concept <>>',
-      'Set ::*',
-      'Set <<*',
-      'Set <>*',
       'Sequence ::1',
       'Sequence <<1',
       'Sequence <>1',

@@ -164,7 +164,7 @@ describe('ankiExporter', () => {
     })
   })
 
-  it('exports list and ordered_list bidirectional/forward cards cleanly', () => {
+  it('exports multiline and ordered_list bidirectional/forward cards cleanly', () => {
     const doc = makeRem({ id: 'd1', type: 'document', content: 'Bio' })
     const bOrdered = makeRem({ id: 'b1', parentId: 'd1', content: 'Mitosis <>1' })
     const cFwd = makeCard({

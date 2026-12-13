@@ -58,13 +58,23 @@ export function getLanguageDirective(
   return LANGUAGE_DIRECTIVES[resolved] ?? LANGUAGE_DIRECTIVES.en
 }
 
+function formatCustomInstructionsLine(
+  customInstructions?: string | null,
+): string | null {
+  const trimmed = customInstructions?.trim()
+  if (!trimmed) return null
+  return `Additional folder/deck instructions from the student: ${trimmed}`
+}
+
 export function buildPreRevealTutorSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
   context: BuiltAiContext
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
   const styleLine = STYLE_DIRECTIVES[params.config.tutorStyle]
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Tutor helping a student actively recall a flashcard BEFORE they reveal the answer.',
@@ -75,6 +85,7 @@ export function buildPreRevealTutorSystemPrompt(params: {
     '3. Hint 3 (Structural / First-letter clue): Give word count, starting letter(s), or a masked blank pattern (e.g., "M _ _ _ _ _ _ _ _ _ _") while still withholding the full answer.',
     styleLine,
     langLine,
+    ...(customLine ? [customLine] : []),
     'If the student guesses an answer, confirm whether they are warm/on track or address misconceptions without dumping the exact answer text if they ask to keep trying.',
     '',
     '=== STUDY CONTEXT ===',
@@ -86,14 +97,17 @@ export function buildPostRevealTutorSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
   context: BuiltAiContext
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
   const styleLine = STYLE_DIRECTIVES[params.config.tutorStyle]
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Tutor helping a student deepen understanding AFTER they revealed a flashcard.',
     styleLine,
     langLine,
+    ...(customLine ? [customLine] : []),
     'Adapt your explanation to their FSRS memory metrics (if lapses are high or stability is low, emphasize disambiguation, memory hooks, and common confusions; if an exam is soon, highlight exam-critical distinctions).',
     'Stay grounded in the provided outline context and clarify any implicit connections.',
     'When suggesting an improved or atomic rewritten flashcard, put a single-line card in native openCard syntax (`Prompt :: Answer`, `Prompt <> Answer`, `Prompt >> Answer`, or `{{c1::cloze}}`) inside a fenced ```opencard-card code block so the student can apply it in one click.',
@@ -288,13 +302,13 @@ export function extractBulletNoteSuggestion(
 
 const CARD_GEN_STYLE_DIRECTIVES: Record<AiCardGenStyle, string> = {
   mixed:
-    'Choose the most effective openCard card format for each fact: forward (`::`), bidirectional (`<>`), cloze (`{{c1::...}}`), or multiline/list (`:::`, `::*`, `::1` with `children`).',
+    'Choose the most effective openCard card format for each fact: forward (`::`), bidirectional (`<>`), cloze (`{{c1::...}}`), or multiline/ordered list (`:::`, `::1` with `children`).',
   basic:
     'Prefer concise single-line question-and-answer flashcards using `Prompt :: Answer` or bidirectional `Term <> Definition` (leave `children` as `[]`).',
   cloze:
     'Prefer fill-in-the-blank cloze deletion flashcards using `{{c1::key term}}` inside a self-contained sentence (leave `children` as `[]`).',
   multiline:
-    'Prefer structured multiline or list flashcards where `content` ends with `:::`, `::*` (unordered set), or `::1` (ordered steps) and `children` contains 2 to 5 short child bullet strings.',
+    'Prefer structured multiline or ordered list flashcards where `content` ends with `:::` (unordered set/details) or `::1` (ordered steps) and `children` contains 2 to 5 short child bullet strings.',
 }
 
 export function buildCardGenerationSystemPrompt(params: {
@@ -304,10 +318,12 @@ export function buildCardGenerationSystemPrompt(params: {
   style: AiCardGenStyle
   count: number
   focusHint?: string
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
   const styleLine = CARD_GEN_STYLE_DIRECTIVES[params.style]
   const clampedCount = Math.max(1, Math.min(20, Math.round(params.count)))
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
   const focusLine = params.focusHint?.trim()
     ? `Focus instructions: ${params.focusHint.trim()}`
     : null
@@ -315,13 +331,14 @@ export function buildCardGenerationSystemPrompt(params: {
   const lines = [
     'You are openCard AI Flashcard Generator. Convert the provided study notes into high-yield, atomic spaced-repetition flashcards in native openCard syntax.',
     langLine,
+    ...(customLine ? [customLine] : []),
     styleLine,
     `Target approximately ${clampedCount} distinct flashcards.`,
     'Supported openCard syntax rules:',
     '- Forward card: `Question :: Answer`',
     '- Bidirectional card: `Term <> Definition`',
     '- Cloze deletion: `Sentence with {{c1::key term}} in context` (use `{{c1::...}}`, optionally `{{c2::...}}`)',
-    '- Multiline / List / Ordered List: parent `content` ending with `:::`, `::*`, or `::1`, paired with a non-empty `children` array of short bullet items.',
+    '- Multiline / Ordered List: parent `content` ending with `:::` or `::1`, paired with a non-empty `children` array of short bullet items.',
     'Quality rules:',
     '- Keep each card atomic, unambiguous, and self-contained.',
     '- Avoid duplicating any cards already listed under Existing Flashcards.',
@@ -342,19 +359,22 @@ export function buildCardDoctorSystemPrompt(params: {
   appLanguage: SupportedLocale
   context: BuiltAiContext
   card: Card
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Card Doctor diagnosing a "leech" flashcard that the student has repeatedly lapsed on.',
     langLine,
+    ...(customLine ? [customLine] : []),
     `Card metrics: ${params.card.lapses} lapses, ${params.card.reps} reps, stability ${params.card.stability.toFixed(1)}d, difficulty ${params.card.difficulty.toFixed(2)}.`,
     'Diagnose WHY this card keeps failing (for example: too broad, overloaded with multiple facts, ambiguous prompt, missing distinguishing context, or interference with sibling concepts).',
     'Then propose either a sharper single atomic rewrite (`"strategy": "rewrite"`, 1 card) OR split it into 2 to 3 clearer atomic cards (`"strategy": "split"`, 2–3 cards) in native openCard syntax:',
     '- Forward: `Question :: Answer`',
     '- Bidirectional: `Term <> Definition`',
     '- Cloze: `Sentence with {{c1::key term}} in context`',
-    '- Multiline/List: parent ending with `:::`, `::*`, or `::1` plus non-empty `children` array.',
+    '- Multiline / Ordered List: parent ending with `:::` or `::1` plus non-empty `children` array.',
     'Return ONLY valid JSON matching this exact object schema (no prose outside JSON):',
     '{"diagnosis":"1-2 sentence explanation of why this card is hard","issues":["Too broad"],"strategy":"split","cards":[{"content":"Prompt :: Answer","children":[],"rationale":"Why this is easier to recall"}]}',
     '',
@@ -367,14 +387,17 @@ export function buildSelectionTutorSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
   context: BuiltAiContext
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
   const styleLine = STYLE_DIRECTIVES[params.config.tutorStyle]
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Tutor helping a student understand selected outline notes.',
     styleLine,
     langLine,
+    ...(customLine ? [customLine] : []),
     'Stay grounded in the provided notes, highlight key relationships, and clarify confusing distinctions.',
     'If the student asks for flashcards or memory hooks, format single-line cards cleanly in openCard syntax (`Prompt :: Answer`, `Prompt <> Answer`, or `{{c1::cloze}}`).',
     '',
@@ -417,12 +440,15 @@ export function getSelectionTutorQuickActions(): TutorQuickActionChip[] {
 export function buildSemanticGradeSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Exam Grader evaluating a student short-answer response by conceptual meaning rather than exact wording.',
     langLine,
+    ...(customLine ? [customLine] : []),
     'Grading rubric:',
     '- "correct": captures the core meaning accurately; valid paraphrases, synonyms, and equivalent explanations count as "correct".',
     '- "partial": shows real partial understanding or hits part of a multi-part answer, but omits an essential mechanism, condition, or qualifier.',
@@ -437,12 +463,15 @@ export function buildSmartDistractorsSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
   includeScenarios: boolean
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   const lines = [
     'You are openCard AI Exam Question Designer generating plausible multiple-choice distractors from flashcard items.',
     langLine,
+    ...(customLine ? [customLine] : []),
     'For each input item (identified by cardId), provide 3 distinct, domain-plausible distractors that test genuine conceptual understanding rather than joke or obviously wrong options.',
     'Rules:',
     '- Every distractor MUST be factually different from expectedAnswer and MUST NOT be a synonym or trivial rewording of expectedAnswer.',
@@ -471,8 +500,10 @@ export function buildTeachBackSystemPrompt(params: {
     intensity: ExamPlan['intensity']
   } | null
   contextText: string
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
   const countdownLine = params.examCountdown
     ? `Upcoming exam countdown: "${params.examCountdown.title}" in ${params.examCountdown.daysLeft} day${params.examCountdown.daysLeft === 1 ? '' : 's'} (${params.examCountdown.intensity} prep). Keep pacing practical and focused on high-yield gaps.`
     : null
@@ -480,6 +511,7 @@ export function buildTeachBackSystemPrompt(params: {
   return [
     'You are openCard Feynman Teach-Back Coach.',
     langLine,
+    ...(customLine ? [customLine] : []),
     `Session scope: ${params.title} (${params.scopeLabel}).`,
     ...(countdownLine ? [countdownLine] : []),
     'How to coach:',
@@ -497,19 +529,22 @@ export function buildTeachBackSystemPrompt(params: {
 export function buildTeachBackGapCardsSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
+  customInstructions?: string | null
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
+  const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
     'You are openCard AI Flashcard Generator extracting atomic flashcards from a Feynman Teach-Back coaching dialogue.',
     langLine,
+    ...(customLine ? [customLine] : []),
     'Create flashcards ONLY for the specific conceptual gaps, misconceptions, or missing distinctions uncovered in the conversation.',
     'Avoid duplicating existing strong flashcards already listed in the context unless you are replacing a fuzzy distinction with a sharper atomic prompt.',
     'Supported openCard syntax rules:',
     '- Forward card: `Question :: Answer`',
     '- Bidirectional card: `Term <> Definition`',
     '- Cloze deletion: `Sentence with {{c1::key term}} in context`',
-    '- Multiline / List / Ordered List: parent `content` ending with `:::`, `::*`, or `::1`, paired with non-empty `children` array.',
+    '- Multiline / Ordered List: parent `content` ending with `:::` or `::1`, paired with non-empty `children` array.',
     'Keep "rationale" ultra-short (at most 8 words) explaining which gap it patches.',
     'Return ONLY valid compact JSON matching this exact object schema (no prose outside JSON):',
     '{"cards":[{"content":"Prompt :: Answer","children":[],"rationale":"Patches missed mechanism"}]}',

@@ -986,7 +986,6 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
         'card-reverse': '<<',
         'card-bidi': '<>',
         'card-multi': ':::',
-        'card-list': '::*',
         'card-ordered-list': '::1',
       }
       const cardOp = cardOpMap[commandId]
@@ -1025,7 +1024,6 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
 
         if (
           commandId === 'card-multi' ||
-          commandId === 'card-list' ||
           commandId === 'card-ordered-list'
         ) {
           insertChildBulletForRem(editor, targetRemId)

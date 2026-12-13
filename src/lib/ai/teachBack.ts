@@ -383,12 +383,14 @@ export async function requestTeachBackGapCards(
     context: BuiltTeachBackContext
     config: AiProviderConfig
     appLanguage: SupportedLocale
+    customInstructions?: string | null
   },
   signal?: AbortSignal,
 ): Promise<AiCardGenParseResult> {
   const systemPrompt = buildTeachBackGapCardsSystemPrompt({
     config: params.config,
     appLanguage: params.appLanguage,
+    customInstructions: params.customInstructions,
   })
 
   const transcript = params.messages

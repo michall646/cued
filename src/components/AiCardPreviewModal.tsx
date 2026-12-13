@@ -24,6 +24,7 @@ import {
   type AiProposedCard,
 } from '@/lib/ai/cardGen'
 import { useAiConfig } from '@/lib/ai/config'
+import type { AiProviderConfig } from '@/lib/ai/types'
 import type { BuiltDocumentContext } from '@/lib/ai/contextBuilder'
 import { isAbortError } from '@/lib/ai/errors'
 import type { AiCardGenStyle } from '@/lib/ai/prompts'
@@ -69,12 +70,6 @@ function summarizeCardBadges(specs: ParsedCardSpec[]): string[] {
       specs.length > 1
         ? `Ordered · Both (${itemCount})`
         : `Ordered (${itemCount})`,
-    ]
-  }
-  if (first.cardType === 'list') {
-    const itemCount = first.items?.length ?? 0
-    return [
-      specs.length > 1 ? `List · Both (${itemCount})` : `List (${itemCount})`,
     ]
   }
   if (first.cardType === 'multiline') {
@@ -380,6 +375,9 @@ export interface AiCardPreviewModalProps {
   scopeOptions?: AiCardScopeOption[]
   appLanguage: SupportedLocale
   initialProposals?: AiProposedCard[]
+  aiConfigOverride?: AiProviderConfig
+  customInstructions?: string | null
+  defaultStyle?: AiCardGenStyle
   onInsert: (cards: GeneratedCardInsertSpec[]) => Promise<void>
 }
 
@@ -399,10 +397,14 @@ function AiCardPreviewModalBody({
   scopeOptions,
   appLanguage,
   initialProposals,
+  aiConfigOverride,
+  customInstructions,
+  defaultStyle,
   onInsert,
 }: Omit<AiCardPreviewModalProps, 'open'>) {
-  const aiConfig = useAiConfig()
-  const [style, setStyle] = useState<AiCardGenStyle>('mixed')
+  const globalAiConfig = useAiConfig()
+  const aiConfig = aiConfigOverride ?? globalAiConfig
+  const [style, setStyle] = useState<AiCardGenStyle>(defaultStyle ?? 'mixed')
   const [count, setCount] = useState<number>(5)
   const [focusHint, setFocusHint] = useState('')
   const [contextExpanded, setContextExpanded] = useState(false)
@@ -461,6 +463,7 @@ function AiCardPreviewModalBody({
           style,
           count,
           focusHint,
+          customInstructions,
         },
         controller.signal,
       )

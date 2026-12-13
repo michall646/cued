@@ -16,6 +16,7 @@ import {
   Pin,
   PlayCircle,
   Share2,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
@@ -24,7 +25,7 @@ import { RemIcon } from '@/components/RemIcon'
 import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
 import { Button } from '@/components/ui/button'
-import { useIsAiConfigured } from '@/lib/ai/config'
+import { useAiConfig, useIsAiConfigured } from '@/lib/ai/config'
 import type { TeachBackScope } from '@/lib/ai/teachBack'
 import {
   getCardsInScope,
@@ -50,6 +51,10 @@ import {
 import { formatHashRoute } from '@/lib/hashRoute'
 import { t } from '@/lib/i18n'
 import { getRemColorConfig } from '@/lib/remAppearance'
+import {
+  countRemSettingsOverrides,
+  summarizeRemSettingsOverrides,
+} from '@/lib/remSettings'
 import type { AppSettings, ReviewOrder } from '@/lib/settingsStore'
 import {
   buildActiveChildrenMap,
@@ -76,6 +81,7 @@ interface FolderViewProps {
   onStudyExamPlan: (plan: ExamPlan) => void
   onStartTeachBack?: (scope: TeachBackScope) => void
   onOpenExam: () => void
+  onOpenRemSettings?: (remId: string) => void
 }
 
 function FolderTitleInput({
@@ -116,8 +122,10 @@ export const FolderView = memo(function FolderView({
   onStudyExamPlan,
   onStartTeachBack,
   onOpenExam,
+  onOpenRemSettings,
 }: FolderViewProps) {
   const aiConfigured = useIsAiConfigured()
+  const aiConfig = useAiConfig()
   const { buriedIds } = useBuriedCardIds(settings.scheduler.dayStartHour)
   const [now, setNow] = useState(() => Date.now())
   const [creatingSubfolder, setCreatingSubfolder] = useState(false)
@@ -210,6 +218,15 @@ export const FolderView = memo(function FolderView({
   const folderDisabledState = useMemo(
     () => getDeckDisabledState(allRems, folder.id),
     [allRems, folder.id],
+  )
+
+  const folderSelfOverrideCount = useMemo(
+    () => countRemSettingsOverrides(folder.settings).total,
+    [folder.settings],
+  )
+  const folderSettingsChips = useMemo(
+    () => summarizeRemSettingsOverrides(folder, allRems, settings, aiConfig),
+    [folder, allRems, settings, aiConfig],
   )
 
   const activeExamPlans = useMemo(
@@ -523,6 +540,27 @@ export const FolderView = memo(function FolderView({
               <span className="hidden sm:inline">New Folder</span>
             </Button>
 
+            {onOpenRemSettings && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="folder-settings-btn"
+                aria-label="Folder settings"
+                title="Folder settings"
+                onClick={() => onOpenRemSettings(folder.id)}
+                className="h-9 w-9 px-0 sm:w-auto sm:h-8 sm:px-2.5 gap-1.5"
+              >
+                <SlidersHorizontal className="size-4 sm:size-3.5" />
+                <span className="hidden sm:inline">Settings</span>
+                {folderSelfOverrideCount > 0 && (
+                  <span className="hidden sm:inline rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+                    {folderSelfOverrideCount}
+                  </span>
+                )}
+              </Button>
+            )}
+
             {!folderDisabledState.isDisabled &&
               (totalCards === 0 ? (
                 <Button
@@ -643,6 +681,30 @@ export const FolderView = memo(function FolderView({
                         <Palette className="size-3.5 text-muted-foreground shrink-0" />
                         <span>Change folder color</span>
                       </button>
+
+                      {onOpenRemSettings && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="folder-menu-settings"
+                          onClick={() => {
+                            setMoreMenuOpen(false)
+                            setMoreMenuPage('root')
+                            onOpenRemSettings(folder.id)
+                          }}
+                          className="flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                            <span>Folder settings</span>
+                          </span>
+                          {folderSelfOverrideCount > 0 && (
+                            <span className="rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+                              {folderSelfOverrideCount}
+                            </span>
+                          )}
+                        </button>
+                      )}
 
                       <div className="my-1 border-t border-border/60" />
 
@@ -982,6 +1044,28 @@ export const FolderView = memo(function FolderView({
             )}
           </div>
         </div>
+
+        {onOpenRemSettings && folderSettingsChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="folder-settings-summary"
+              onClick={() => onOpenRemSettings(folder.id)}
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+              title="Edit folder settings"
+            >
+              <SlidersHorizontal className="size-3 text-primary shrink-0" />
+              {folderSettingsChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="rounded bg-muted/70 px-1.5 py-0 text-[10px] font-medium text-foreground/85"
+                >
+                  {chip}
+                </span>
+              ))}
+            </button>
+          </div>
+        )}
 
         {folderDisabledState.isDisabled && (
           <div

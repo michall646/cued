@@ -10,6 +10,7 @@ import {
 import { setBlockPrefix, toggleTodoLine } from '@/lib/markdownParser'
 import { getOnboardingCopy } from '@/lib/onboarding/onboardingI18n'
 import { isValidRemColor } from '@/lib/remAppearance'
+import { normalizeRemSettings } from '@/lib/remSettings'
 import { normalizeOcclusionData } from '@/lib/imageOcclusion'
 import type { SupportedLocale } from '@/lib/settingsStore'
 import {
@@ -51,6 +52,7 @@ import type {
   Rem,
   RemColor,
   RemReference,
+  RemSettings,
   RemTableData,
   RemType,
 } from '@/types/domain'
@@ -729,6 +731,30 @@ export async function updateRemAppearance(
   await db.rems.update(id, {
     icon: nextIcon,
     iconColor: nextColor,
+    updatedHlc: nextHlc(),
+  })
+}
+
+export async function updateRemSettings(
+  id: string,
+  settings: RemSettings | null,
+): Promise<void> {
+  const rem = await db.rems.get(id)
+  if (
+    !rem ||
+    rem.deletedAt !== null ||
+    (rem.type !== 'folder' && rem.type !== 'document')
+  ) {
+    return
+  }
+
+  const normalized = normalizeRemSettings(settings)
+  if (JSON.stringify(rem.settings ?? null) === JSON.stringify(normalized)) {
+    return
+  }
+
+  await db.rems.update(id, {
+    settings: normalized,
     updatedHlc: nextHlc(),
   })
 }

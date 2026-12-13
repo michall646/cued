@@ -97,6 +97,12 @@ import {
   resolveNoteColorFromTrail,
   resolveNoteColor,
 } from '@/lib/remAppearance'
+import {
+  buildRemByIdMap,
+  resolveAiSettingsForRem,
+  resolveSchedulerSettingsForRem,
+  resolveStudySettingsForRem,
+} from '@/lib/remSettings'
 import type { AppSettings, ReviewOrder } from '@/lib/settingsStore'
 import {
   collectEditableChildBullets,
@@ -159,7 +165,6 @@ function formatCardTypeLabel(card: Card): string {
     basic: 'Basic',
     cloze: 'Cloze',
     multiline: 'Multiline',
-    list: 'List',
     ordered_list: 'Ordered List',
     image_occlusion: 'Occlusion',
     table: 'Table',
@@ -340,9 +345,30 @@ export const ReviewView = memo(function ReviewView({
 }: ReviewViewProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
+  const remById = useMemo(() => buildRemByIdMap(allRems), [allRems])
+  const scopeScheduler = useMemo(
+    () =>
+      resolveSchedulerSettingsForRem(
+        allRems,
+        scopeRemId,
+        settings.scheduler,
+        remById,
+      ),
+    [allRems, scopeRemId, settings.scheduler, remById],
+  )
+  const scopeStudy = useMemo(
+    () =>
+      resolveStudySettingsForRem(
+        allRems,
+        scopeRemId,
+        loadTypeAnswerMode(),
+        remById,
+      ),
+    [allRems, scopeRemId, remById],
+  )
   const [cramMode, setCramMode] = useState(initialCram)
   const [sessionOrder, setSessionOrder] = useState<ReviewOrder>(
-    () => initialOrder ?? settings.scheduler.reviewOrder,
+    () => initialOrder ?? scopeScheduler.settings.reviewOrder,
   )
   const [sessionSeed, setSessionSeed] = useState<string>(() => newId())
   const [lockedCardId, setLockedCardId] = useState<string | null>(null)
@@ -357,7 +383,6 @@ export const ReviewView = memo(function ReviewView({
   )
   const [revealed, setRevealed] = useState(false)
   const [orderedRevealCount, setOrderedRevealCount] = useState(0)
-  const [multilineRevealCount, setMultilineRevealCount] = useState(0)
   const [peekAllMasks, setPeekAllMasks] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editDraft, setEditDraft] = useState('')
@@ -386,8 +411,18 @@ export const ReviewView = memo(function ReviewView({
     id: number
     action: TutorQuickActionChip
   } | null>(null)
-  const [typeAnswerMode, setTypeAnswerMode] = useState<boolean>(loadTypeAnswerMode)
-  const [localTypeMode, setLocalTypeMode] = useState(false)
+  const [typeAnswerMode, setTypeAnswerMode] = useState<boolean>(() => {
+    if (scopeStudy.sources.typeAnswerMode.kind !== 'global') {
+      return scopeStudy.settings.typeAnswerMode ? aiConfigured : false
+    }
+    return loadTypeAnswerMode()
+  })
+  const [localTypeMode, setLocalTypeMode] = useState<boolean>(() => {
+    if (scopeStudy.sources.typeAnswerMode.kind !== 'global') {
+      return scopeStudy.settings.typeAnswerMode ? !aiConfigured : false
+    }
+    return false
+  })
   const [typedAnswer, setTypedAnswer] = useState('')
   const [submittedAnswer, setSubmittedAnswer] = useState<string | null>(null)
   const [judgingAnswer, setJudgingAnswer] = useState(false)
@@ -395,6 +430,7 @@ export const ReviewView = memo(function ReviewView({
   const judgeAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
+    if (scopeStudy.sources.typeAnswerMode.kind !== 'global') return
     try {
       window.localStorage.setItem(
         TYPE_ANSWER_STORAGE_KEY,
@@ -403,7 +439,7 @@ export const ReviewView = memo(function ReviewView({
     } catch {
       // Ignore storage errors
     }
-  }, [typeAnswerMode])
+  }, [typeAnswerMode, scopeStudy.sources.typeAnswerMode.kind])
 
   useEffect(() => {
     const refresh = () => setRenderNow(Date.now())
@@ -550,6 +586,7 @@ export const ReviewView = memo(function ReviewView({
       dailyNewLimit: settings.scheduler.dailyNewLimit,
       dailyReviewLimit: settings.scheduler.dailyReviewLimit,
       reviewOrder: sessionOrder,
+      forceReviewOrder: true,
       newReviewMix: settings.scheduler.newReviewMix,
       dayStartHour: settings.scheduler.dayStartHour,
       todayReviewLogs: reviewLogs,
@@ -712,6 +749,27 @@ export const ReviewView = memo(function ReviewView({
     [allRems, currentCard],
   )
 
+  const currentCardScheduler = useMemo(
+    () =>
+      currentCard
+        ? resolveSchedulerSettingsForRem(
+            allRems,
+            currentCard.remId,
+            settings.scheduler,
+            remById,
+          ).settings
+        : settings.scheduler,
+    [currentCard, allRems, settings.scheduler, remById],
+  )
+
+  const currentCardAi = useMemo(
+    () =>
+      currentCard
+        ? resolveAiSettingsForRem(allRems, currentCard.remId, aiConfig, remById)
+        : { config: aiConfig, customInstructions: null },
+    [currentCard, allRems, aiConfig, remById],
+  )
+
   const breadcrumbs = useMemo(
     () => (currentCard ? buildBreadcrumbs(allRems, currentCard.remId) : []),
     [allRems, currentCard],
@@ -767,7 +825,7 @@ export const ReviewView = memo(function ReviewView({
       examPlans: activeExamPlans,
       now: renderNow,
       hideAnswerInPreview: !revealed,
-      leechThreshold: settings.scheduler.leechThreshold,
+      leechThreshold: currentCardScheduler.leechThreshold,
     })
   }, [
     aiConfigured,
@@ -777,23 +835,31 @@ export const ReviewView = memo(function ReviewView({
     activeExamPlans,
     renderNow,
     revealed,
-    settings.scheduler.leechThreshold,
+    currentCardScheduler.leechThreshold,
   ])
 
   const tutorSystemPrompt = useMemo(() => {
     if (!tutorContext) return ''
     return revealed
       ? buildPostRevealTutorSystemPrompt({
-          config: aiConfig,
+          config: currentCardAi.config,
           appLanguage: settings.language,
           context: tutorContext,
+          customInstructions: currentCardAi.customInstructions,
         })
       : buildPreRevealTutorSystemPrompt({
-          config: aiConfig,
+          config: currentCardAi.config,
           appLanguage: settings.language,
           context: tutorContext,
+          customInstructions: currentCardAi.customInstructions,
         })
-  }, [tutorContext, revealed, aiConfig, settings.language])
+  }, [
+    tutorContext,
+    revealed,
+    currentCardAi.config,
+    currentCardAi.customInstructions,
+    settings.language,
+  ])
 
   const tutorQuickActions = useMemo(
     () =>
@@ -810,10 +876,10 @@ export const ReviewView = memo(function ReviewView({
             currentCard,
             renderNow,
             activeExamForCard,
-            settings.scheduler,
+            currentCardScheduler,
           )
         : [],
-    [currentCard, renderNow, activeExamForCard, settings.scheduler],
+    [currentCard, renderNow, activeExamForCard, currentCardScheduler],
   )
 
   useEffect(() => {
@@ -826,17 +892,6 @@ export const ReviewView = memo(function ReviewView({
     if (
       !currentCard ||
       currentCard.cardType !== 'ordered_list' ||
-      currentCard.direction !== 'forward'
-    ) {
-      return 0
-    }
-    return countTopLevelSteps(currentCard.items, currentCard.answer)
-  }, [currentCard])
-
-  const multilineTotalGroups = useMemo(() => {
-    if (
-      !currentCard ||
-      currentCard.cardType !== 'multiline' ||
       currentCard.direction !== 'forward'
     ) {
       return 0
@@ -858,11 +913,6 @@ export const ReviewView = memo(function ReviewView({
     currentCard.direction === 'forward' &&
     orderedTotalSteps > 1
 
-  const supportsMultilineStepReveal =
-    currentCard?.cardType === 'multiline' &&
-    currentCard.direction === 'forward' &&
-    multilineTotalGroups >= 3
-
   const advance = useCallback(() => {
     judgeAbortRef.current?.abort()
     judgeAbortRef.current = null
@@ -871,7 +921,6 @@ export const ReviewView = memo(function ReviewView({
     setRenderNow(Date.now())
     setRevealed(false)
     setOrderedRevealCount(0)
-    setMultilineRevealCount(0)
     setPeekAllMasks(false)
     setEditing(false)
     setChildDrafts([])
@@ -894,12 +943,9 @@ export const ReviewView = memo(function ReviewView({
     if (orderedTotalSteps > 0) {
       setOrderedRevealCount(orderedTotalSteps)
     }
-    if (multilineTotalGroups > 0) {
-      setMultilineRevealCount(multilineTotalGroups)
-    }
     setRevealed(true)
     setLiveAnnouncement('Answer revealed')
-  }, [orderedTotalSteps, multilineTotalGroups])
+  }, [orderedTotalSteps])
 
   const handleToggleSessionOrder = useCallback(() => {
     const nextOrder: ReviewOrder =
@@ -926,6 +972,7 @@ export const ReviewView = memo(function ReviewView({
             dailyNewLimit: settings.scheduler.dailyNewLimit,
             dailyReviewLimit: settings.scheduler.dailyReviewLimit,
             reviewOrder: 'random',
+            forceReviewOrder: true,
             newReviewMix: settings.scheduler.newReviewMix,
             dayStartHour: settings.scheduler.dayStartHour,
             todayReviewLogs: reviewLogs,
@@ -957,7 +1004,6 @@ export const ReviewView = memo(function ReviewView({
     setRenderNow(Date.now())
     setRevealed(false)
     setOrderedRevealCount(0)
-    setMultilineRevealCount(0)
     setPeekAllMasks(false)
     setEditing(false)
     setTypedAnswer('')
@@ -1021,8 +1067,9 @@ export const ReviewView = memo(function ReviewView({
           userAnswer: trimmed,
           card: currentCard,
           allRems,
-          config: aiConfig,
+          config: currentCardAi.config,
           appLanguage: settings.language,
+          customInstructions: currentCardAi.customInstructions,
         },
         controller.signal,
       )
@@ -1057,7 +1104,8 @@ export const ReviewView = memo(function ReviewView({
     judgingAnswer,
     typedAnswer,
     allRems,
-    aiConfig,
+    currentCardAi.config,
+    currentCardAi.customInstructions,
     settings.language,
     revealAnswer,
   ])
@@ -1077,29 +1125,6 @@ export const ReviewView = memo(function ReviewView({
       setLiveAnnouncement(`Step ${nextCount} of ${orderedTotalSteps} revealed`)
     }
   }, [supportsStepReveal, orderedRevealCount, orderedTotalSteps, revealAnswer])
-
-  const revealNextMultilineGroup = useCallback(() => {
-    if (!supportsMultilineStepReveal) {
-      revealAnswer()
-      return
-    }
-    const nextCount = multilineRevealCount + 1
-    if (nextCount >= multilineTotalGroups) {
-      setMultilineRevealCount(multilineTotalGroups)
-      setRevealed(true)
-      setLiveAnnouncement('All points revealed')
-    } else {
-      setMultilineRevealCount(nextCount)
-      setLiveAnnouncement(
-        `Point ${nextCount} of ${multilineTotalGroups} revealed`,
-      )
-    }
-  }, [
-    supportsMultilineStepReveal,
-    multilineRevealCount,
-    multilineTotalGroups,
-    revealAnswer,
-  ])
 
   useEffect(() => {
     if (revealed && answerSectionRef.current) {
@@ -1129,9 +1154,9 @@ export const ReviewView = memo(function ReviewView({
             rating,
             elapsedMs,
             activeExamForCard,
-            settings.scheduler,
-            settings.scheduler.leechThreshold,
-            settings.scheduler.leechAction,
+            currentCardScheduler,
+            currentCardScheduler.leechThreshold,
+            currentCardScheduler.leechAction,
             {
               trackingEnabled: settings.stats.trackingEnabled,
               trackResponseTime: settings.stats.trackResponseTime,
@@ -1182,7 +1207,7 @@ export const ReviewView = memo(function ReviewView({
         }
         if (becameLeech) {
           showToast(
-            settings.scheduler.leechAction === 'suspend'
+            currentCardScheduler.leechAction === 'suspend'
               ? 'Leech detected — card suspended'
               : 'Leech detected — consider editing this card',
             true,
@@ -1211,7 +1236,8 @@ export const ReviewView = memo(function ReviewView({
     [
       currentCard,
       activeExamForCard,
-      settings.scheduler,
+      currentCardScheduler,
+      settings.scheduler.dayStartHour,
       settings.stats.trackingEnabled,
       settings.stats.trackResponseTime,
       settings.language,
@@ -1319,7 +1345,6 @@ export const ReviewView = memo(function ReviewView({
       setRenderNow(Date.now())
       setRevealed(false)
       setOrderedRevealCount(0)
-      setMultilineRevealCount(0)
       setPeekAllMasks(false)
       setEditing(false)
       setChildDrafts([])
@@ -1370,7 +1395,6 @@ export const ReviewView = memo(function ReviewView({
     setRenderNow(Date.now())
     setRevealed(false)
     setOrderedRevealCount(0)
-    setMultilineRevealCount(0)
     setPeekAllMasks(false)
     setEditing(false)
     setTypedAnswer('')
@@ -1445,7 +1469,7 @@ export const ReviewView = memo(function ReviewView({
         const delim = extractCardDelimiter(trimmed)
         return delim?.isMultiline
           ? null
-          : 'Keep a child-card delimiter (:::, >>>, <<<, <>>, ::*, ::1).'
+          : 'Keep a child-card delimiter (:::, >>>, <<<, <>>, ::1).'
       }
       if (currentCard.cardType === 'cloze') {
         return parseClozeCards(trimmed).length > 0
@@ -2066,8 +2090,8 @@ export const ReviewView = memo(function ReviewView({
                           : 'Learning'}
                       </span>
                     )}
-                    {settings.scheduler.leechThreshold > 0 &&
-                      currentCard.lapses >= settings.scheduler.leechThreshold && (
+                    {currentCardScheduler.leechThreshold > 0 &&
+                      currentCard.lapses >= currentCardScheduler.leechThreshold && (
                         <span
                           title="Missed repeatedly — consider editing or simplifying this card"
                           className="rounded border border-destructive/40 px-1.5 py-0.5 text-[11px] text-destructive shrink-0"
@@ -2256,7 +2280,7 @@ export const ReviewView = memo(function ReviewView({
                         <AlertCircle className="size-3.5 shrink-0 mt-0.5" />
                         <span>
                           {isChildCardType(currentCard.cardType)
-                            ? 'Keep a child-card delimiter (:::, >>>, <<<, <>>, ::*, ::1) on the prompt bullet.'
+                            ? 'Keep a child-card delimiter (:::, >>>, <<<, <>>, ::1) on the prompt bullet.'
                             : currentCard.cardType === 'cloze'
                               ? 'Keep {{c1::...}} around the answer so this stays a cloze card.'
                               : 'Keep a delimiter (::, >>, <<, <>) so this stays a flashcard.'}
@@ -2396,9 +2420,7 @@ export const ReviewView = memo(function ReviewView({
                                 <div className="inline-flex items-center rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                                   {currentCard.cardType === 'ordered_list'
                                     ? `Ordered sequence · ${orderedTotalSteps} steps`
-                                    : currentCard.cardType === 'list'
-                                      ? `Unordered list · ${structuredItemCount} ${structuredItemCount === 1 ? 'item' : 'items'}`
-                                      : `Multiline · ${structuredItemCount} ${structuredItemCount === 1 ? 'point' : 'points'}`}
+                                    : `Multiline · ${structuredItemCount} ${structuredItemCount === 1 ? 'item' : 'items'}`}
                                 </div>
                               )}
                           </div>
@@ -2445,32 +2467,6 @@ export const ReviewView = memo(function ReviewView({
                                 fallbackText={currentCard.answer}
                                 variant="multiline"
                                 hiddenPreview
-                                revealedGroupCount={multilineRevealCount}
-                                accentColor={currentNoteColor}
-                                onRevealNextGroup={
-                                  supportsMultilineStepReveal
-                                    ? revealNextMultilineGroup
-                                    : undefined
-                                }
-                              />
-                            </div>
-                          )}
-
-                        {currentCard.cardType === 'list' &&
-                          currentCard.direction === 'forward' &&
-                          !revealed &&
-                          structuredItemCount > 0 && (
-                            <div
-                              className={cn(
-                                'border-l-2 pl-3.5 pt-0.5 text-base sm:text-lg text-foreground/90 leading-relaxed',
-                                cardColorCfg?.leftBorderClass ?? 'border-primary/20',
-                              )}
-                            >
-                              <StructuredCardList
-                                items={currentCard.items}
-                                fallbackText={currentCard.answer}
-                                variant="list"
-                                hiddenPreview
                                 checkable
                                 accentColor={currentNoteColor}
                               />
@@ -2491,7 +2487,7 @@ export const ReviewView = memo(function ReviewView({
                                 items={currentCard.items}
                                 fallbackText={currentCard.answer}
                                 variant={currentCard.cardType}
-                                checkable={currentCard.cardType === 'list'}
+                                checkable={currentCard.cardType === 'multiline'}
                                 accentColor={currentNoteColor}
                               />
                             </div>
@@ -2650,7 +2646,7 @@ export const ReviewView = memo(function ReviewView({
 
                     {revealed && aiConfigured && (
                       <div className="border-t pt-3 flex flex-wrap items-center justify-end gap-2 study-reveal-enter">
-                        {isLeechCard(currentCard, settings.scheduler.leechThreshold) &&
+                        {isLeechCard(currentCard, currentCardScheduler.leechThreshold) &&
                           currentRem && (
                             <Button
                               type="button"
@@ -2907,21 +2903,6 @@ export const ReviewView = memo(function ReviewView({
                           Space
                         </kbd>
                       </Button>
-                      {supportsMultilineStepReveal && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          data-testid="review-multiline-next-point"
-                          title={`Reveal point ${multilineRevealCount + 1} of ${multilineTotalGroups}`}
-                          onClick={revealNextMultilineGroup}
-                          className="h-11 rounded-lg px-3 text-sm font-medium gap-1.5 flex-1 sm:flex-initial shrink-0"
-                        >
-                          <span>Next point</span>
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {multilineRevealCount}/{multilineTotalGroups}
-                          </span>
-                        </Button>
-                      )}
                       {aiConfigured && (
                         <>
                           <Button
@@ -3102,6 +3083,7 @@ export const ReviewView = memo(function ReviewView({
           open={tutorOpen}
           onClose={() => setTutorOpen(false)}
           title="AI Tutor"
+          configOverride={currentCardAi.config}
           statusBadge={
             !revealed
               ? `Spoiler-free${hintLevel > 0 ? ` · Hint ${hintLevel}/3` : ''}`

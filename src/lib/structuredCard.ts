@@ -1,16 +1,12 @@
 import type { CardType, Rem, StructuredCardItem } from '@/types/domain'
 import { sortRems } from '@/lib/tree'
 
-export type StructuredCardVariant = 'multiline' | 'list' | 'ordered_list'
+export type StructuredCardVariant = 'multiline' | 'ordered_list'
 
 export function isChildCardType(
   cardType: CardType,
 ): cardType is StructuredCardVariant {
-  return (
-    cardType === 'multiline' ||
-    cardType === 'list' ||
-    cardType === 'ordered_list'
-  )
+  return cardType === 'multiline' || cardType === 'ordered_list'
 }
 
 export function parseStructuredItems(

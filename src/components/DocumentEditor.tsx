@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type Dispatch,
   type SetStateAction,
 } from 'react'
@@ -27,6 +28,7 @@ import {
   PlayCircle,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -83,7 +85,20 @@ import { formatHashRoute } from '@/lib/hashRoute'
 import { t } from '@/lib/i18n'
 import { findBacklinks } from '@/lib/referenceParser'
 import { getRemColorConfig } from '@/lib/remAppearance'
-import type { AppSettings, ReviewOrder } from '@/lib/settingsStore'
+import {
+  buildRemByIdMap,
+  countRemSettingsOverrides,
+  resolveAiSettingsForRem,
+  resolveEditorSettingsForRem,
+  resolveSchedulerSettingsForRem,
+  summarizeRemSettingsOverrides,
+} from '@/lib/remSettings'
+import {
+  OUTLINER_INDENT_VARS,
+  type AppSettings,
+  type ReviewOrder,
+} from '@/lib/settingsStore'
+import { resolveFontStack } from '@/lib/theme/fonts'
 import { findShareableRootRem } from '@/lib/share/bundle'
 import {
   buildBreadcrumbs,
@@ -119,6 +134,7 @@ interface DocumentEditorProps {
   onStartTeachBack?: (scope: TeachBackScope) => void
   onOpenExam: () => void
   onSelectTag?: (tag: string) => void
+  onOpenRemSettings?: (remId: string) => void
 }
 
 const DEFAULT_ASK_AI_SCOPE: {
@@ -190,9 +206,35 @@ export const DocumentEditor = memo(function DocumentEditor({
   onStartTeachBack,
   onOpenExam,
   onSelectTag,
+  onOpenRemSettings,
 }: DocumentEditorProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
+  const remById = useMemo(() => buildRemByIdMap(allRems), [allRems])
+  const effectiveDocAi = useMemo(
+    () => resolveAiSettingsForRem(allRems, activeRemId, aiConfig, remById),
+    [allRems, activeRemId, aiConfig, remById],
+  )
+  const effectiveDocScheduler = useMemo(
+    () =>
+      resolveSchedulerSettingsForRem(
+        allRems,
+        activeRemId,
+        settings.scheduler,
+        remById,
+      ),
+    [allRems, activeRemId, settings.scheduler, remById],
+  )
+  const effectiveDocEditor = useMemo(
+    () =>
+      resolveEditorSettingsForRem(
+        allRems,
+        activeRemId,
+        settings.appearance,
+        remById,
+      ),
+    [allRems, activeRemId, settings.appearance, remById],
+  )
   const { buriedIds } = useBuriedCardIds(settings.scheduler.dayStartHour)
   const [cardGenRequest, setCardGenRequest] = useState<{
     mode: 'document' | 'selection' | 'slash'
@@ -676,11 +718,17 @@ export const DocumentEditor = memo(function DocumentEditor({
   const askAiSystemPrompt = useMemo(() => {
     if (!askAiContext) return ''
     return buildSelectionTutorSystemPrompt({
-      config: aiConfig,
+      config: effectiveDocAi.config,
       appLanguage: settings.language,
       context: askAiContext,
+      customInstructions: effectiveDocAi.customInstructions,
     })
-  }, [askAiContext, aiConfig, settings.language])
+  }, [
+    askAiContext,
+    effectiveDocAi.config,
+    effectiveDocAi.customInstructions,
+    settings.language,
+  ])
 
   const portalCandidates = useMemo(() => {
     const q = portalSearch.trim().toLowerCase()
@@ -786,6 +834,46 @@ export const DocumentEditor = memo(function DocumentEditor({
       }
     }
   }, [isFindOpen, findMatches, safeFindIdx])
+
+  const editorRootStyle = useMemo(() => {
+    const vars: Record<string, string> = {}
+    if (effectiveDocEditor.sources.editorFont.kind !== 'global') {
+      vars['--font-editor'] = resolveFontStack(
+        effectiveDocEditor.settings.editorFont,
+        'editor',
+        settings.appearance.allowOnlineFonts,
+      )
+    }
+    if (effectiveDocEditor.sources.editorMaxWidthPx.kind !== 'global') {
+      vars['--editor-max-width'] =
+        effectiveDocEditor.settings.editorMaxWidthPx === 0
+          ? '100%'
+          : `${effectiveDocEditor.settings.editorMaxWidthPx}px`
+    }
+    if (effectiveDocEditor.sources.indentWidth.kind !== 'global') {
+      const indentVars =
+        OUTLINER_INDENT_VARS[effectiveDocEditor.settings.indentWidth]
+      vars['--rem-indent-ml'] = indentVars.remMl
+      vars['--rem-indent-pl'] = indentVars.remPl
+      vars['--rem-portal-indent-pl'] = indentVars.portalPl
+    }
+    return Object.keys(vars).length > 0 ? (vars as CSSProperties) : undefined
+  }, [effectiveDocEditor, settings.appearance.allowOnlineFonts])
+
+  const docSelfOverrideCount = useMemo(
+    () =>
+      activeRem && activeRem.type === 'document'
+        ? countRemSettingsOverrides(activeRem.settings).total
+        : 0,
+    [activeRem],
+  )
+  const docSettingsSummaryChips = useMemo(
+    () =>
+      activeRem && activeRem.type === 'document'
+        ? summarizeRemSettingsOverrides(activeRem, allRems, settings, aiConfig)
+        : [],
+    [activeRem, allRems, settings, aiConfig],
+  )
 
   if (!activeRem) {
     return (
@@ -894,7 +982,10 @@ export const DocumentEditor = memo(function DocumentEditor({
     }
   }
 
-  const resolvedDensity = effectiveDensity ?? settings.appearance.density
+  const resolvedDensity =
+    effectiveDocEditor.sources.density.kind !== 'global'
+      ? effectiveDocEditor.settings.density
+      : (effectiveDensity ?? settings.appearance.density)
 
   const densityClass =
     settings.appearance.baseFontSizePx !== null
@@ -927,6 +1018,7 @@ export const DocumentEditor = memo(function DocumentEditor({
   return (
     <div
       data-editor-density={resolvedDensity}
+      style={editorRootStyle}
       className={cn('flex-1 flex min-h-0 overflow-hidden', densityClass)}
     >
       <div className="relative flex-1 min-w-0 flex flex-col min-h-0">
@@ -1327,6 +1419,30 @@ export const DocumentEditor = memo(function DocumentEditor({
                               <span>Change icon &amp; color</span>
                             </button>
 
+                            {onOpenRemSettings && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid="doc-menu-settings"
+                                onClick={() => {
+                                  setMoreMenuOpen(false)
+                                  setMoreMenuPage('root')
+                                  onOpenRemSettings(activeRem.id)
+                                }}
+                                className="flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                                  <span>Deck settings</span>
+                                </span>
+                                {docSelfOverrideCount > 0 && (
+                                  <span className="rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+                                    {docSelfOverrideCount}
+                                  </span>
+                                )}
+                              </button>
+                            )}
+
                             <div className="my-1 border-t border-border/60" />
                           </>
                         )}
@@ -1720,6 +1836,30 @@ export const DocumentEditor = memo(function DocumentEditor({
             </div>
           </div>
 
+          {activeRem.type === 'document' &&
+            onOpenRemSettings &&
+            docSettingsSummaryChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-testid="doc-settings-summary"
+                  onClick={() => onOpenRemSettings(activeRem.id)}
+                  className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                  title="Edit deck settings"
+                >
+                  <SlidersHorizontal className="size-3 text-primary shrink-0" />
+                  {docSettingsSummaryChips.map((chip) => (
+                    <span
+                      key={chip}
+                      className="rounded bg-muted/70 px-1.5 py-0 text-[10px] font-medium text-foreground/85"
+                    >
+                      {chip}
+                    </span>
+                  ))}
+                </button>
+              </div>
+            )}
+
           {deckDisabledState.isDisabled && (
             <div
               data-testid="doc-deck-disabled-banner"
@@ -1757,8 +1897,8 @@ export const DocumentEditor = memo(function DocumentEditor({
               rootRemId={activeRem.id}
               allRems={allRems}
               cardsByRem={cardsByRem}
-              bulletDots={settings.appearance.bulletDots}
-              insertToolbarMode={settings.appearance.insertToolbarMode}
+              bulletDots={effectiveDocEditor.settings.bulletDots}
+              insertToolbarMode={effectiveDocEditor.settings.insertToolbarMode}
               toolbarPortalTarget={toolbarHostEl}
               onZoomRem={onSelectRem}
               onOpenReference={handleOpenReference}
@@ -1817,7 +1957,7 @@ export const DocumentEditor = memo(function DocumentEditor({
         <CardConfigPopover
           rem={configRem}
           cards={cardsByRem.get(configRem.id) ?? []}
-          leechThreshold={settings.scheduler.leechThreshold}
+          leechThreshold={effectiveDocScheduler.settings.leechThreshold}
           anchorRect={configPopover.rect}
           onClose={() => setConfigPopover(null)}
           onStudyThisRem={(id) => onStudyScope(id, true)}
@@ -1851,6 +1991,9 @@ export const DocumentEditor = memo(function DocumentEditor({
           context={cardGenContext}
           scopeOptions={cardGenScopeOptions}
           appLanguage={settings.language}
+          aiConfigOverride={effectiveDocAi.config}
+          customInstructions={effectiveDocAi.customInstructions}
+          defaultStyle={effectiveDocAi.defaultCardGenStyle}
           onInsert={handleInsertGeneratedCards}
         />
       )}
@@ -1862,6 +2005,7 @@ export const DocumentEditor = memo(function DocumentEditor({
           onClose={() => setAskAiOpen(false)}
           title="Ask AI"
           subtitle={activeRem.content || 'Untitled Document'}
+          configOverride={effectiveDocAi.config}
           context={askAiContext}
           scopeOptions={askAiScopeOptions}
           systemPrompt={askAiSystemPrompt}

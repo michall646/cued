@@ -207,7 +207,7 @@ export function parseClozeCards(content: string): ParsedCardSpec[] {
   return specs
 }
 
-export type ChildCardKind = 'multiline' | 'list' | 'ordered_list'
+export type ChildCardKind = 'multiline' | 'ordered_list'
 
 export type CardOperator =
   | ':::'
@@ -258,12 +258,13 @@ const MULTILINE_OPS: ReadonlyArray<CardOperator> = [
   '↓',
   '↑',
   '↕',
+  '::*',
+  '<<*',
+  '<>*',
 ]
-const UNORDERED_LIST_OPS: ReadonlyArray<CardOperator> = ['::*', '<<*', '<>*']
 const ORDERED_LIST_OPS: ReadonlyArray<CardOperator> = ['::1', '<<1', '<>1']
 const CHILD_CARD_OPS: ReadonlyArray<CardOperator> = [
   ...MULTILINE_OPS,
-  ...UNORDERED_LIST_OPS,
   ...ORDERED_LIST_OPS,
 ]
 const CHILD_REVERSE_OPS: ReadonlyArray<CardOperator> = [
@@ -288,7 +289,6 @@ export function isChildCardOperator(op: CardOperator): boolean {
 }
 
 export function getOperatorCardKind(op: CardOperator): 'basic' | ChildCardKind {
-  if (UNORDERED_LIST_OPS.includes(op)) return 'list'
   if (ORDERED_LIST_OPS.includes(op)) return 'ordered_list'
   if (MULTILINE_OPS.includes(op)) return 'multiline'
   return 'basic'
@@ -413,13 +413,6 @@ function resolveChildOperator(
   kind: ChildCardKind,
   direction: CardDirection,
 ): CardOperator {
-  if (kind === 'list') {
-    return direction === 'reverse'
-      ? '<<*'
-      : direction === 'bidirectional'
-        ? '<>*'
-        : '::*'
-  }
   if (kind === 'ordered_list') {
     return direction === 'reverse'
       ? '<<1'

@@ -10,10 +10,18 @@ import {
   type SchedulerPrefs,
 } from '@/lib/fsrsEngine'
 import { isIntraDayLearningCard } from '@/lib/sessionRequeue'
-import type {
-  LeechAction,
-  NewReviewMix,
-  ReviewOrder,
+import {
+  buildRemByIdMap,
+  resolveSchedulerSettingsForRem,
+  type ResolvedSchedulerSettingsResult,
+  type SettingSource,
+} from '@/lib/remSettings'
+import {
+  DEFAULT_SETTINGS,
+  type LeechAction,
+  type NewReviewMix,
+  type ReviewOrder,
+  type SchedulerSettings,
 } from '@/lib/settingsStore'
 import {
   buildActiveChildrenMap,
@@ -331,7 +339,7 @@ export function findSoonestExamForRem(
   return null
 }
 
-const CHILD_CARD_TYPES = new Set(['multiline', 'list', 'ordered_list'])
+const CHILD_CARD_TYPES = new Set(['multiline', 'ordered_list', 'list'])
 
 async function collectActiveSubtreeRems(rootId: string): Promise<Rem[]> {
   const result: Rem[] = []
@@ -514,6 +522,7 @@ export interface StudyQueueParams {
   dailyNewLimit?: number
   dailyReviewLimit?: number
   reviewOrder?: ReviewOrder
+  forceReviewOrder?: boolean
   newReviewMix?: NewReviewMix
   dayStartHour?: number
   todayReviewLogs?: ReviewLog[]
@@ -572,11 +581,59 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
     params.childrenByParent ?? buildActiveChildrenMap(params.allRems)
   const disabledRemIds =
     params.disabledRemIds ?? getDisabledDeckRemIds(params.allRems)
+
+  const hasAnySchedulerOverrides = params.allRems.some(
+    (r) =>
+      r.deletedAt === null &&
+      (r.type === 'folder' || r.type === 'document') &&
+      r.settings?.scheduler !== undefined &&
+      Object.keys(r.settings.scheduler).length > 0,
+  )
+  const remById = hasAnySchedulerOverrides
+    ? buildRemByIdMap(params.allRems)
+    : undefined
+  const baseScheduler: SchedulerSettings = {
+    ...DEFAULT_SETTINGS.scheduler,
+    burySiblings,
+    dailyNewLimit,
+    dailyReviewLimit,
+    reviewOrder,
+    newReviewMix,
+    dayStartHour,
+  }
+  const resolvedCache = new Map<string, ResolvedSchedulerSettingsResult>()
+  function getResolvedScheduler(remId: string): ResolvedSchedulerSettingsResult {
+    const cached = resolvedCache.get(remId)
+    if (cached) return cached
+    const resolved = resolveSchedulerSettingsForRem(
+      params.allRems,
+      remId,
+      baseScheduler,
+      remById,
+    )
+    resolvedCache.set(remId, resolved)
+    return resolved
+  }
+
+  const scopeResolved =
+    hasAnySchedulerOverrides && params.scopeRemId
+      ? getResolvedScheduler(params.scopeRemId).settings
+      : baseScheduler
+  const effectiveReviewOrder = params.forceReviewOrder
+    ? reviewOrder
+    : scopeResolved.reviewOrder
+  const effectiveNewReviewMix = scopeResolved.newReviewMix
+
   const buriedRemIds = new Set<string>()
-  if (burySiblings && !cramMode && buried.size > 0) {
+  if (!cramMode && buried.size > 0) {
     for (const card of params.allCards) {
       if (card.deletedAt === null && buried.has(card.id)) {
-        buriedRemIds.add(card.remId)
+        const shouldBury = hasAnySchedulerOverrides
+          ? getResolvedScheduler(card.remId).settings.burySiblings
+          : burySiblings
+        if (shouldBury) {
+          buriedRemIds.add(card.remId)
+        }
       }
     }
   }
@@ -644,7 +701,7 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
     if (cramMode) {
       const cramQueue = orderCandidates(
         scopedCards,
-        reviewOrder,
+        effectiveReviewOrder,
         params.allRems,
         params.shuffleSeed,
       )
@@ -693,38 +750,38 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
     })
 
     let selected: Card[]
-    if (reviewOrder === 'document_order') {
+    if (effectiveReviewOrder === 'document_order') {
       selected = orderCandidates(
         selectedRaw,
-        reviewOrder,
+        effectiveReviewOrder,
         params.allRems,
         params.shuffleSeed,
       )
     } else {
       const reviewBucket = orderCandidates(
         selectedRaw.filter((c) => c.reps > 0),
-        reviewOrder,
+        effectiveReviewOrder,
         params.allRems,
         params.shuffleSeed,
       )
       const newBucket = orderCandidates(
         selectedRaw.filter((c) => c.reps === 0),
-        reviewOrder,
+        effectiveReviewOrder,
         params.allRems,
         params.shuffleSeed,
       )
       selected = [...reviewBucket, ...newBucket]
     }
 
-    let queue = selected
-    if (burySiblings) {
-      const seenRemIds = new Set<string>(buriedRemIds)
-      queue = []
-      for (const card of selected) {
-        if (seenRemIds.has(card.remId)) continue
-        seenRemIds.add(card.remId)
-        queue.push(card)
-      }
+    const seenRemIds = new Set<string>(buriedRemIds)
+    const queue: Card[] = []
+    for (const card of selected) {
+      const cardBury = hasAnySchedulerOverrides
+        ? getResolvedScheduler(card.remId).settings.burySiblings
+        : burySiblings
+      if (cardBury && seenRemIds.has(card.remId)) continue
+      if (cardBury) seenRemIds.add(card.remId)
+      queue.push(card)
     }
 
     const deferredByExamCount = scopedCards.filter(
@@ -871,7 +928,7 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
   if (cramMode) {
     const cramQueue = orderCandidates(
       candidates,
-      reviewOrder,
+      effectiveReviewOrder,
       params.allRems,
       params.shuffleSeed,
     )
@@ -895,74 +952,199 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
     }
   }
 
-  if (reviewOrder === 'document_order') {
+  if (effectiveReviewOrder === 'document_order') {
     candidates = orderCandidates(
       candidates,
-      reviewOrder,
+      effectiveReviewOrder,
       params.allRems,
       params.shuffleSeed,
     )
   } else {
     const orderedReviews = orderCandidates(
       candidates.filter((c) => c.reps > 0),
-      reviewOrder,
+      effectiveReviewOrder,
       params.allRems,
       params.shuffleSeed,
     )
     const orderedNew = orderCandidates(
       candidates.filter((c) => c.reps === 0),
-      reviewOrder,
+      effectiveReviewOrder,
       params.allRems,
       params.shuffleSeed,
     )
     candidates = applyNewReviewMix(
       [...orderedReviews, ...orderedNew],
-      newReviewMix,
+      effectiveNewReviewMix,
     )
   }
 
   const seenRemIds = new Set<string>(buriedRemIds)
   const queue: Card[] = []
-  let newRemaining =
-    dailyNewLimit > 0 ? Math.max(0, dailyNewLimit - newSeenToday) : Infinity
-  const reviewRemaining =
-    dailyReviewLimit > 0
-      ? Math.max(0, dailyReviewLimit - reviewsDoneToday)
-      : Infinity
   let deferredByDailyLimitCount = 0
 
-  for (const card of candidates) {
-    if (burySiblings && seenRemIds.has(card.remId)) continue
+  if (!hasAnySchedulerOverrides) {
+    let newRemaining =
+      dailyNewLimit > 0 ? Math.max(0, dailyNewLimit - newSeenToday) : Infinity
+    const reviewRemaining =
+      dailyReviewLimit > 0
+        ? Math.max(0, dailyReviewLimit - reviewsDoneToday)
+        : Infinity
 
-    if (queue.length >= reviewRemaining) {
-      deferredByDailyLimitCount += 1
-      continue
-    }
+    for (const card of candidates) {
+      if (burySiblings && seenRemIds.has(card.remId)) continue
 
-    const isNewNonExam =
-      card.reps === 0 &&
-      !findSoonestExamForRem(
-        card.remId,
-        params.allRems,
-        activeUpcomingPlans,
-        now,
-        activeChildrenMap,
-      )
-    if (isNewNonExam) {
-      if (newRemaining <= 0) {
+      if (queue.length >= reviewRemaining) {
         deferredByDailyLimitCount += 1
         continue
       }
-      newRemaining -= 1
+
+      const isNewNonExam =
+        card.reps === 0 &&
+        !findSoonestExamForRem(
+          card.remId,
+          params.allRems,
+          activeUpcomingPlans,
+          now,
+          activeChildrenMap,
+        )
+      if (isNewNonExam) {
+        if (newRemaining <= 0) {
+          deferredByDailyLimitCount += 1
+          continue
+        }
+        newRemaining -= 1
+      }
+
+      seenRemIds.add(card.remId)
+      queue.push(card)
+    }
+  } else {
+    const newRemainingByBucket = new Map<string, number>()
+    const reviewRemainingByBucket = new Map<string, number>()
+    const subtreeCardsCache = new Map<string, Card[]>()
+
+    const getSubtreeCards = (rootRemId: string): Card[] => {
+      const cached = subtreeCardsCache.get(rootRemId)
+      if (cached) return cached
+      const subtreeIds = new Set(
+        collectSubtreeIds(params.allRems, rootRemId, activeChildrenMap),
+      )
+      const list = params.allCards.filter(
+        (c) => c.deletedAt === null && subtreeIds.has(c.remId),
+      )
+      subtreeCardsCache.set(rootRemId, list)
+      return list
     }
 
-    seenRemIds.add(card.remId)
-    queue.push(card)
+    const getBucketRemaining = (
+      kind: 'new' | 'review',
+      limit: number,
+      source: SettingSource,
+    ): number => {
+      if (limit <= 0) return Infinity
+      const bucketKey = source.kind === 'global' ? '__global__' : source.remId
+      const cache =
+        kind === 'new' ? newRemainingByBucket : reviewRemainingByBucket
+      const existing = cache.get(bucketKey)
+      if (existing !== undefined) return existing
+
+      let used = 0
+      if (bucketKey === '__global__') {
+        used = kind === 'new' ? newSeenToday : reviewsDoneToday
+      } else {
+        const subCards = getSubtreeCards(bucketKey)
+        if (kind === 'new') {
+          used = countNewStudiedTodayInCards(
+            subCards,
+            dayStartMs,
+            loggedCardIdsToday,
+            loggedNewCardIdsToday,
+          )
+        } else {
+          const subCardIds = new Set(subCards.map((c) => c.id))
+          let loggedCount = 0
+          for (const l of todaysLogs) {
+            if (subCardIds.has(l.cardId)) loggedCount += 1
+          }
+          let unloggedCount = 0
+          for (const c of subCards) {
+            if (
+              c.lastReviewedAt !== null &&
+              c.lastReviewedAt >= dayStartMs &&
+              !loggedCardIdsToday.has(c.id)
+            ) {
+              unloggedCount += 1
+            }
+          }
+          used = loggedCount + unloggedCount
+        }
+      }
+
+      const remaining = Math.max(0, limit - used)
+      cache.set(bucketKey, remaining)
+      return remaining
+    }
+
+    const decrementBucket = (
+      kind: 'new' | 'review',
+      limit: number,
+      source: SettingSource,
+    ): void => {
+      if (limit <= 0) return
+      const bucketKey = source.kind === 'global' ? '__global__' : source.remId
+      const cache =
+        kind === 'new' ? newRemainingByBucket : reviewRemainingByBucket
+      const cur = cache.get(bucketKey)
+      if (cur !== undefined && Number.isFinite(cur)) {
+        cache.set(bucketKey, Math.max(0, cur - 1))
+      }
+    }
+
+    for (const card of candidates) {
+      const resolved = getResolvedScheduler(card.remId)
+      const cardBury = resolved.settings.burySiblings
+      if (cardBury && seenRemIds.has(card.remId)) continue
+
+      const revLimit = resolved.settings.dailyReviewLimit
+      const revSource = resolved.sources.dailyReviewLimit
+      if (getBucketRemaining('review', revLimit, revSource) <= 0) {
+        deferredByDailyLimitCount += 1
+        continue
+      }
+
+      const isNewNonExam =
+        card.reps === 0 &&
+        !findSoonestExamForRem(
+          card.remId,
+          params.allRems,
+          activeUpcomingPlans,
+          now,
+          activeChildrenMap,
+        )
+      const newLimit = resolved.settings.dailyNewLimit
+      const newSource = resolved.sources.dailyNewLimit
+      if (
+        isNewNonExam &&
+        getBucketRemaining('new', newLimit, newSource) <= 0
+      ) {
+        deferredByDailyLimitCount += 1
+        continue
+      }
+
+      decrementBucket('review', revLimit, revSource)
+      if (isNewNonExam) {
+        decrementBucket('new', newLimit, newSource)
+      }
+
+      if (cardBury) seenRemIds.add(card.remId)
+      queue.push(card)
+    }
   }
+
   const orderedQueue =
-    reviewOrder === 'document_order'
+    effectiveReviewOrder === 'document_order'
       ? queue
-      : applyNewReviewMix(queue, newReviewMix)
+      : applyNewReviewMix(queue, effectiveNewReviewMix)
 
   let deferralReason: QueueDeferralReason = 'caught_up'
   if (totalActiveCards === 0) {

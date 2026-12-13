@@ -43,6 +43,10 @@ import {
   type TeachBackScope,
 } from '@/lib/ai/teachBack'
 import type { AiChatMessage } from '@/lib/ai/types'
+import {
+  resolveAiSettingsForRem,
+  resolveAiSettingsForScope,
+} from '@/lib/remSettings'
 import type { SupportedLocale } from '@/lib/settingsStore'
 import { newId } from '@/lib/tree'
 import { cn } from '@/lib/utils'
@@ -88,8 +92,26 @@ function TeachBackModalBody({
   onClose,
   onOpenRem,
 }: Omit<TeachBackModalProps, 'open'>) {
-  const aiConfig = useAiConfig()
+  const globalAiConfig = useAiConfig()
   const [scope, setScope] = useState<TeachBackScope>(initialScope)
+
+  const effectiveAi = useMemo(() => {
+    if (scope.kind === 'document' || scope.kind === 'folder') {
+      return resolveAiSettingsForRem(allRems, scope.remId, globalAiConfig)
+    }
+    if (scope.kind === 'exam_plan') {
+      return resolveAiSettingsForScope(
+        allRems,
+        scope.examPlan.scopeRemIds,
+        globalAiConfig,
+      )
+    }
+    return {
+      config: globalAiConfig,
+      customInstructions: null,
+    }
+  }, [scope, allRems, globalAiConfig])
+  const aiConfig = effectiveAi.config
   const [messages, setMessages] = useState<TutorMessage[]>([])
   const [draft, setDraft] = useState('')
   const [contextExpanded, setContextExpanded] = useState(false)
@@ -132,9 +154,11 @@ function TeachBackModalBody({
         scopeLabel: context.scopeLabel,
         examCountdown: context.examCountdown,
         contextText: context.text,
+        customInstructions: effectiveAi.customInstructions,
       }),
     [
       aiConfig,
+      effectiveAi.customInstructions,
       appLanguage,
       context.title,
       context.scopeLabel,
@@ -360,6 +384,7 @@ function TeachBackModalBody({
           context,
           config: aiConfig,
           appLanguage,
+          customInstructions: effectiveAi.customInstructions,
         },
         controller.signal,
       )

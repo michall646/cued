@@ -115,7 +115,7 @@ describe('CardDoctorModal', () => {
               children: [],
             },
             {
-              content: 'Key electrolyte & sensory toxicities of loop diuretics ::*',
+              content: 'Key electrolyte & sensory toxicities of loop diuretics :::',
               children: ['Hypokalemia', 'Ototoxicity'],
             },
           ],
@@ -167,7 +167,7 @@ describe('CardDoctorModal', () => {
           children: [],
         },
         {
-          content: 'Key electrolyte & sensory toxicities of loop diuretics ::*',
+          content: 'Key electrolyte & sensory toxicities of loop diuretics :::',
           children: ['Hypokalemia', 'Ototoxicity'],
         },
       ],

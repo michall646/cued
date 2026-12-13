@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
   Settings,
+  SlidersHorizontal,
   Sun,
   Trash2,
   X,
@@ -37,6 +38,10 @@ import {
 } from '@/db/remRepository'
 import type { RectLike } from '@/lib/floatingPosition'
 import { t } from '@/lib/i18n'
+import {
+  countRemSettingsOverrides,
+  hasRemSettingsOverrides,
+} from '@/lib/remSettings'
 import type { AppSettings } from '@/lib/settingsStore'
 import { canMoveSidebarRem } from '@/lib/sidebarTree'
 import {
@@ -70,6 +75,7 @@ interface SidebarProps {
   onOpenExam: () => void
   onOpenSearch: () => void
   onOpenSettings: () => void
+  onOpenRemSettings?: (remId: string) => void
   onOpenTrash: () => void
   onCloseMobile?: () => void
 }
@@ -161,6 +167,7 @@ export const Sidebar = memo(function Sidebar({
   onOpenExam,
   onOpenSearch,
   onOpenSettings,
+  onOpenRemSettings,
   onOpenTrash,
   onCloseMobile,
 }: SidebarProps) {
@@ -540,6 +547,15 @@ export const Sidebar = memo(function Sidebar({
                   </span>
                 )}
 
+                {hasRemSettingsOverrides(item) && renamingId !== item.id && (
+                  <span
+                    title="Has custom settings"
+                    className="shrink-0 flex items-center text-primary/80"
+                  >
+                    <SlidersHorizontal className="size-3" />
+                  </span>
+                )}
+
                 <div
                   className="hidden sm:flex sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 items-center gap-0.5 transition-opacity"
                   onClick={(e) => e.stopPropagation()}
@@ -762,6 +778,21 @@ export const Sidebar = memo(function Sidebar({
                     <Pin className="size-3.5" />
                     <span>{item.isPinned ? 'Unpin' : 'Pin'}</span>
                   </button>
+                  {onOpenRemSettings && (
+                    <button
+                      type="button"
+                      title={isFolder ? 'Folder settings' : 'Deck settings'}
+                      aria-label={isFolder ? 'Folder settings' : 'Deck settings'}
+                      className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground sidebar-press"
+                      onClick={() => {
+                        setMobileActionsId(null)
+                        onOpenRemSettings(item.id)
+                      }}
+                    >
+                      <SlidersHorizontal className="size-3.5" />
+                      <span>Settings</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     title="Delete"
@@ -1185,6 +1216,37 @@ export const Sidebar = memo(function Sidebar({
                   {isCtxFolder ? 'Change folder color' : 'Change icon & color'}
                 </span>
               </button>
+
+              {onOpenRemSettings && (() => {
+                const overrideCount = countRemSettingsOverrides(
+                  contextMenuRem.settings,
+                ).total
+                return (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="sidebar-ctx-rem-settings"
+                    onClick={() => {
+                      const targetId = contextMenuRem.id
+                      setContextMenu(null)
+                      onOpenRemSettings(targetId)
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0" />
+                      <span>
+                        {isCtxFolder ? 'Folder settings' : 'Deck settings'}
+                      </span>
+                    </span>
+                    {overrideCount > 0 && (
+                      <span className="rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums">
+                        {overrideCount}
+                      </span>
+                    )}
+                  </button>
+                )
+              })()}
 
               <div className="my-1 border-t border-border/60" />
 
