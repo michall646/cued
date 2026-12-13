@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react'
 import {
   AlertCircle,
@@ -37,6 +36,7 @@ import { FormattedText } from '@/components/FormattedText'
 import { ImageOcclusionCanvas } from '@/components/ImageOcclusionCanvas'
 import { LocalImage } from '@/components/LocalImage'
 import { MathFormula } from '@/components/MathFormula'
+import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { RemIcon } from '@/components/RemIcon'
 import { StructuredCardList } from '@/components/StructuredCardList'
 import { TableFlashcardView } from '@/components/TableFlashcardView'
@@ -118,7 +118,7 @@ import {
   getDisabledDeckRemIds,
   newId,
 } from '@/lib/tree'
-import { formatPomodoroClock } from '@/lib/usePomodoro'
+import type { PomodoroController } from '@/lib/usePomodoro'
 import { cn } from '@/lib/utils'
 import type {
   Card,
@@ -266,58 +266,10 @@ interface ReviewViewProps {
   initialCram?: boolean
   initialOrder?: ReviewOrder
   onOpenRem?: (remId: string) => void
-  pomodoro?: {
-    running: boolean
-    phase: 'focus' | 'short_break' | 'long_break'
-    formattedTime?: string
-    subscribeClock?: (listener: () => void) => () => void
-    getSecondsLeft?: () => number
-    toggleRun: () => void
-  }
+  pomodoro?: PomodoroController
+  pomodoroTrackingEnabled?: boolean
   onExit: () => void
 }
-
-const noopSubscribe = () => () => {}
-const fallbackSecondsSnapshot = () => 0
-
-const ReviewPomodoroPill = memo(function ReviewPomodoroPill({
-  phase,
-  formattedTime,
-  subscribeClock,
-  getSecondsLeft,
-  toggleRun,
-}: {
-  phase: 'focus' | 'short_break' | 'long_break'
-  formattedTime?: string
-  subscribeClock?: (listener: () => void) => () => void
-  getSecondsLeft?: () => number
-  toggleRun: () => void
-}) {
-  const subscribe = subscribeClock ?? noopSubscribe
-  const getSnapshot = getSecondsLeft ?? fallbackSecondsSnapshot
-  const liveSeconds = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  const displayTime =
-    subscribeClock && getSecondsLeft
-      ? formatPomodoroClock(liveSeconds)
-      : (formattedTime ?? '')
-
-  return (
-    <button
-      type="button"
-      onClick={toggleRun}
-      title="Pomodoro running — click to pause"
-      className="inline-flex items-center gap-1.5 rounded-full border border-transparent sm:border bg-accent/70 sm:bg-card/80 px-2 py-1 sm:py-0.5 text-[11px] font-medium tabular-nums hover:bg-accent transition-colors cursor-pointer"
-    >
-      <span
-        className={cn(
-          'size-1.5 rounded-full animate-pulse',
-          phase === 'focus' ? 'bg-emerald-500' : 'bg-amber-500',
-        )}
-      />
-      <span>{displayTime}</span>
-    </button>
-  )
-})
 
 interface HistoryEntry {
   card: Card
@@ -341,6 +293,7 @@ export const ReviewView = memo(function ReviewView({
   initialOrder,
   onOpenRem,
   pomodoro,
+  pomodoroTrackingEnabled = true,
   onExit,
 }: ReviewViewProps) {
   const aiConfigured = useIsAiConfigured()
@@ -737,6 +690,24 @@ export const ReviewView = memo(function ReviewView({
     queue,
     disabledRemIds,
   ])
+
+  const [pomoPopoverOpen, setPomoPopoverOpen] = useState(false)
+  const enteredPomoNotifiedRef = useRef(false)
+  const hasActiveCard = Boolean(currentCard)
+
+  useEffect(() => {
+    pomodoro?.setReviewCardActive(hasActiveCard)
+    return () => {
+      pomodoro?.setReviewCardActive(false)
+    }
+  }, [pomodoro, hasActiveCard])
+
+  useEffect(() => {
+    if (hasActiveCard && !enteredPomoNotifiedRef.current) {
+      enteredPomoNotifiedRef.current = true
+      pomodoro?.notifyReviewSessionEntered()
+    }
+  }, [pomodoro, hasActiveCard])
 
   const nextLockedCardId =
     exitingCard || pinnedCard ? lockedCardId : (currentCard?.id ?? null)
@@ -1220,6 +1191,7 @@ export const ReviewView = memo(function ReviewView({
             : 'Card rated',
         )
         advance()
+        pomodoro?.notifyCardCompleted()
       } catch (err) {
         console.error('Failed to record card review:', err)
         if (mountedRef.current) {
@@ -1246,6 +1218,7 @@ export const ReviewView = memo(function ReviewView({
       cramMode,
       ratingOptions,
       advance,
+      pomodoro,
       showToast,
       waitExitDelay,
     ],
@@ -1283,6 +1256,7 @@ export const ReviewView = memo(function ReviewView({
         },
       ])
       advance()
+      pomodoro?.notifyCardCompleted()
       showToast('Card hidden until tomorrow', true)
     } finally {
       if (mountedRef.current) {
@@ -1291,7 +1265,7 @@ export const ReviewView = memo(function ReviewView({
       }
       cardTransitionRef.current = false
     }
-  }, [currentCard, sessionRequeue, studyWaitingIds, advance, showToast, waitExitDelay, buryCard])
+  }, [currentCard, sessionRequeue, studyWaitingIds, advance, pomodoro, showToast, waitExitDelay, buryCard])
 
   const handleGoBack = useCallback(async () => {
     if (
@@ -1564,7 +1538,14 @@ export const ReviewView = memo(function ReviewView({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (tutorOpen || cardDoctorOpen) return
+      if (
+        tutorOpen ||
+        cardDoctorOpen ||
+        pomoPopoverOpen ||
+        Boolean(pomodoro?.overlayMode)
+      ) {
+        return
+      }
 
       const target = e.target as HTMLElement | null
       if (
@@ -1663,6 +1644,8 @@ export const ReviewView = memo(function ReviewView({
   }, [
     tutorOpen,
     cardDoctorOpen,
+    pomoPopoverOpen,
+    pomodoro?.overlayMode,
     editing,
     currentCard,
     revealed,
@@ -1768,13 +1751,12 @@ export const ReviewView = memo(function ReviewView({
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {pomodoro?.running && (
-              <ReviewPomodoroPill
-                phase={pomodoro.phase}
-                formattedTime={pomodoro.formattedTime}
-                subscribeClock={pomodoro.subscribeClock}
-                getSecondsLeft={pomodoro.getSecondsLeft}
-                toggleRun={pomodoro.toggleRun}
+            {pomodoro && (
+              <PomodoroWidget
+                controller={pomodoro}
+                trackingEnabled={pomodoroTrackingEnabled}
+                variant="review"
+                onOpenChange={setPomoPopoverOpen}
               />
             )}
             <button

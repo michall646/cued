@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 import { CommandPalette } from '@/components/CommandPalette'
 import { createInitialCardSchedule } from '@/lib/fsrsEngine'
+import type { PomodoroController } from '@/lib/usePomodoro'
 import type { Card, Rem } from '@/types/domain'
 
 function makeRem(overrides: Partial<Rem> & { id: string }): Rem {
@@ -175,6 +176,89 @@ describe('CommandPalette', () => {
       studyItem!.click()
     })
     expect(onStudyTag).toHaveBeenCalledWith('biology')
+
+    await act(async () => {
+      root.unmount()
+    })
+  })
+
+  it('exposes Pomodoro commands and triggers controller actions', async () => {
+    const pomodoro: PomodoroController = {
+      config: {
+        focusMin: 25,
+        shortBreakMin: 5,
+        longBreakMin: 15,
+        longBreakInterval: 4,
+        dailyGoal: 4,
+        autoStart: false,
+        autoStartOnReview: false,
+        waitForCard: true,
+      },
+      phase: 'focus',
+      running: false,
+      phaseTotalSec: 1500,
+      completedFocusCount: 0,
+      breakDeferred: false,
+      overlayMode: null,
+      lastSummary: null,
+      todayStats: { sessions: 0, minutes: 0 },
+      subscribeClock: () => () => {},
+      getSecondsLeft: () => 1500,
+      durationForPhase: () => 1500,
+      toggleRun: vi.fn(),
+      switchPhase: vi.fn(),
+      resetPhase: vi.fn(),
+      skipPhase: vi.fn(),
+      extendCurrentPhase: vi.fn(),
+      extendFocusFromBreak: vi.fn(),
+      startBreakNow: vi.fn(),
+      startFocusFromOverlay: vi.fn(),
+      extendBreakFromOverlay: vi.fn(),
+      openBreakOverlay: vi.fn(),
+      dismissOverlay: vi.fn(),
+      applyPreset: vi.fn(),
+      updateField: vi.fn(),
+      setAutoStart: vi.fn(),
+      setAutoStartOnReview: vi.fn(),
+      setWaitForCard: vi.fn(),
+      setReviewCardActive: vi.fn(),
+      notifyCardCompleted: vi.fn(),
+      triggerDeferredBreak: vi.fn(),
+      notifyReviewSessionEntered: vi.fn(),
+    }
+
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(
+        <CommandPalette
+          open={true}
+          onOpenChange={vi.fn()}
+          allRems={[]}
+          dark={true}
+          onToggleTheme={vi.fn()}
+          onSelectRem={vi.fn()}
+          pomodoro={pomodoro}
+        />,
+      )
+    })
+
+    const clickItem = async (text: string) => {
+      const item = Array.from(container.querySelectorAll('[cmdk-item]')).find(
+        (el) => el.textContent?.includes(text),
+      ) as HTMLElement | undefined
+      expect(item).toBeTruthy()
+      await act(async () => {
+        item!.click()
+      })
+    }
+
+    await clickItem('Start Pomodoro Focus')
+    await clickItem('Take a Break (Pomodoro)')
+    await clickItem('Pomodoro Preset: 50 / 10')
+
+    expect(pomodoro.toggleRun).toHaveBeenCalledTimes(1)
+    expect(pomodoro.startBreakNow).toHaveBeenCalledTimes(1)
+    expect(pomodoro.applyPreset).toHaveBeenCalledWith(50, 10, 20)
 
     await act(async () => {
       root.unmount()

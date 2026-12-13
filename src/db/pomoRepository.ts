@@ -17,3 +17,10 @@ export async function recordPomodoroSession(params: {
   await db.pomoLogs.add(entry)
   return entry
 }
+
+export async function updatePomodoroSession(
+  id: string,
+  patch: { durationSec: number; cardsReviewed: number; completedAt: number },
+): Promise<void> {
+  await db.pomoLogs.update(id, patch)
+}
