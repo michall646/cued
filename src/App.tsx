@@ -39,6 +39,7 @@ import {
   OnboardingWizard,
   type OnboardingWizardResult,
 } from '@/components/onboarding/OnboardingWizard'
+import { PomodoroBreakOverlay } from '@/components/PomodoroBreakOverlay'
 import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { PwaUpdatePrompt } from '@/components/PwaUpdatePrompt'
 import { RemIcon } from '@/components/RemIcon'
@@ -426,8 +427,10 @@ export function App() {
     )
   }, [activeExamPlans, nowClock])
 
+  const effectivePomoRemId = view.kind === 'study' ? view.scopeRemId : activeRemId
+
   const pomodoro = usePomodoro({
-    activeRemId,
+    activeRemId: effectivePomoRemId,
     trackingEnabled:
       settings.stats.trackingEnabled && settings.stats.trackPomodoroAndExams,
     pomoLogs,
@@ -1381,23 +1384,6 @@ export function App() {
     setReplaySetupOpen(true)
   }, [])
 
-  const reviewPomodoroProp = useMemo(
-    () => ({
-      running: pomodoro.running,
-      phase: pomodoro.phase,
-      toggleRun: pomodoro.toggleRun,
-      subscribeClock: pomodoro.subscribeClock,
-      getSecondsLeft: pomodoro.getSecondsLeft,
-    }),
-    [
-      pomodoro.running,
-      pomodoro.phase,
-      pomodoro.toggleRun,
-      pomodoro.subscribeClock,
-      pomodoro.getSecondsLeft,
-    ],
-  )
-
   useEffect(() => {
     function handleGlobalSettingsShortcut(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === ',') {
@@ -1754,7 +1740,11 @@ export function App() {
               initialCram={view.initialCram ?? false}
               initialOrder={view.initialOrder}
               onOpenRem={handleSelectRem}
-              pomodoro={reviewPomodoroProp}
+              pomodoro={pomodoro}
+              pomodoroTrackingEnabled={
+                settings.stats.trackingEnabled &&
+                settings.stats.trackPomodoroAndExams
+              }
               onExit={handleReviewExit}
             />
           </ErrorBoundary>
@@ -1889,6 +1879,7 @@ export function App() {
         language={settings.language}
         onReplayTour={handleReplayTourStable}
         onReplaySetup={handleReplaySetupStable}
+        pomodoro={pomodoro}
       />
 
       <ErrorBoundary
@@ -1970,6 +1961,14 @@ export function App() {
           onOpenRem={handleSelectRem}
         />
       )}
+
+      <PomodoroBreakOverlay
+        controller={pomodoro}
+        trackingEnabled={
+          settings.stats.trackingEnabled &&
+          settings.stats.trackPomodoroAndExams
+        }
+      />
 
       {undoDeleteToast && (
         <div className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-4 z-50 flex items-center justify-between sm:justify-start gap-3 rounded-lg border bg-popover px-3.5 py-2.5 text-xs text-popover-foreground shadow-xl">

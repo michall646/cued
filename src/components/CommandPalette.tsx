@@ -5,7 +5,9 @@ import {
   CalendarClock,
   CalendarDays,
   Cloud,
+  Coffee,
   Compass,
+  FastForward,
   GraduationCap,
   Hash,
   Layers,
@@ -17,6 +19,7 @@ import {
   Settings,
   Sun,
   Tag,
+  Timer,
   Trash2,
 } from 'lucide-react'
 import { FormattedText } from '@/components/FormattedText'
@@ -29,6 +32,7 @@ import {
 import { getOnboardingCopy } from '@/lib/onboarding/onboardingI18n'
 import type { SupportedLocale } from '@/lib/settingsStore'
 import type { ThemeDefinition } from '@/lib/theme/types'
+import { POMODORO_PRESETS, type PomodoroController } from '@/lib/usePomodoro'
 import type { Card, Rem } from '@/types/domain'
 
 interface CommandPaletteProps {
@@ -54,6 +58,7 @@ interface CommandPaletteProps {
   language?: SupportedLocale
   onReplayTour?: () => void
   onReplaySetup?: () => void
+  pomodoro?: PomodoroController
 }
 
 interface QuickActionDef {
@@ -86,6 +91,7 @@ function CommandPaletteDialog({
   language = 'en',
   onReplayTour,
   onReplaySetup,
+  pomodoro,
 }: Omit<CommandPaletteProps, 'open'>) {
   const [query, setQuery] = useState(initialQuery)
 
@@ -307,6 +313,83 @@ function CommandPaletteDialog({
       })
     }
 
+    if (pomodoro) {
+      actions.push(
+        {
+          id: 'pomo-toggle',
+          label: pomodoro.running
+            ? 'Pause Pomodoro Timer'
+            : pomodoro.phase === 'focus'
+              ? 'Start Pomodoro Focus'
+              : 'Resume Pomodoro Break',
+          keywords: 'pomodoro timer start pause resume focus',
+          icon: <Timer className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            pomodoro.toggleRun()
+            onOpenChange(false)
+          },
+        },
+        {
+          id: 'pomo-break',
+          label: 'Take a Break (Pomodoro)',
+          keywords: 'pomodoro break rest relax coffee',
+          icon: <Coffee className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            if (pomodoro.phase === 'focus') {
+              pomodoro.startBreakNow()
+            } else {
+              pomodoro.openBreakOverlay()
+            }
+            onOpenChange(false)
+          },
+        },
+        {
+          id: 'pomo-extend',
+          label: 'Extend Pomodoro (+5 min)',
+          keywords: 'pomodoro add 5 minutes extend timer',
+          icon: <Plus className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            pomodoro.extendCurrentPhase(5)
+            onOpenChange(false)
+          },
+        },
+        {
+          id: 'pomo-skip',
+          label: 'Skip Pomodoro Phase',
+          keywords: 'pomodoro skip next phase break focus',
+          icon: <FastForward className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            pomodoro.skipPhase(false)
+            onOpenChange(false)
+          },
+        },
+        {
+          id: 'pomo-reset',
+          label: 'Reset Pomodoro Timer',
+          keywords: 'pomodoro reset restart timer',
+          icon: <RotateCcw className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            pomodoro.resetPhase()
+            onOpenChange(false)
+          },
+        },
+        ...POMODORO_PRESETS.map((preset) => ({
+          id: `pomo-preset-${preset.focusMin}-${preset.shortBreakMin}`,
+          label: `Pomodoro Preset: ${preset.label}`,
+          keywords: `pomodoro preset ${preset.focusMin} ${preset.shortBreakMin} ${preset.longBreakMin}`,
+          icon: <Timer className="size-4 text-muted-foreground" />,
+          onSelect: () => {
+            pomodoro.applyPreset(
+              preset.focusMin,
+              preset.shortBreakMin,
+              preset.longBreakMin,
+            )
+            onOpenChange(false)
+          },
+        })),
+      )
+    }
+
     actions.push({
       id: 'toggle-theme',
       label: `Toggle ${dark ? 'Light' : 'Dark'} Theme`,
@@ -338,6 +421,7 @@ function CommandPaletteDialog({
     onSelectRem,
     onStartTeachBack,
     onToggleTheme,
+    pomodoro,
   ])
 
   const filtered = useMemo(() => {
