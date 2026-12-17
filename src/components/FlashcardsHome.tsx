@@ -19,6 +19,7 @@ import { DecksTab } from '@/components/stats/DecksTab'
 import { ExamsTab } from '@/components/stats/ExamsTab'
 import { StatisticsTab } from '@/components/stats/StatisticsTab'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { setRemDeckDisabled } from '@/db/remRepository'
 import { computeDetailedStats } from '@/lib/detailedStats'
 import type { TeachBackScope } from '@/lib/ai/teachBack'
@@ -60,6 +61,7 @@ export interface FlashcardsHomeProps {
     cram?: boolean,
     order?: ReviewOrder,
   ) => void
+  onStudyCustomCards?: (cardIds: string[], label: string) => void
   onStudyExamPlan: (plan: ExamPlan) => void
   onOpenQuizForScope: (scopeRemIds: string[]) => void
   onStartTeachBack?: (scope: TeachBackScope) => void
@@ -82,6 +84,7 @@ export const FlashcardsHome = memo(function FlashcardsHome({
   activeTab: controlledActiveTab,
   onTabChange,
   onStartStudy,
+  onStudyCustomCards,
   onStudyExamPlan,
   onOpenQuizForScope,
   onStartTeachBack,
@@ -231,65 +234,58 @@ export const FlashcardsHome = memo(function FlashcardsHome({
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Flashcards sections"
-            className="grid grid-cols-5 sm:flex w-full sm:w-fit max-w-full rounded-xl border bg-card/40 p-1 gap-0.5 sm:gap-1"
-          >
-            {(
-              [
-                {
-                  id: 'overview',
-                  label: 'Overview',
-                  icon: <LayoutDashboard className="size-4 sm:size-3.5 shrink-0" />,
-                },
-                {
-                  id: 'statistics',
-                  label: 'Statistics',
-                  icon: <BarChart3 className="size-4 sm:size-3.5 shrink-0" />,
-                },
-                {
-                  id: 'decks',
-                  label: 'Decks',
-                  icon: <FolderKanban className="size-4 sm:size-3.5 shrink-0" />,
-                },
-                {
-                  id: 'exams',
-                  label: 'Exams',
-                  icon: <CalendarClock className="size-4 sm:size-3.5 shrink-0" />,
-                },
-                {
-                  id: 'cards',
-                  label: 'Cards',
-                  icon: <Layers className="size-4 sm:size-3.5 shrink-0" />,
-                },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                role="tab"
-                type="button"
-                aria-selected={activeTab === tab.id}
-                onClick={() => handleSelectTab(tab.id)}
-                className={cn(
-                  'flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg px-0.5 min-[360px]:px-1 sm:px-3 py-1.5 text-[9px] min-[360px]:text-[10px] sm:text-xs font-medium transition-colors cursor-pointer min-w-0',
-                  activeTab === tab.id
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                )}
-              >
-                {tab.icon}
-                {tab.id === 'statistics' ? (
-                  <>
-                    <span className="sm:hidden truncate max-w-full">Stats</span>
-                    <span className="hidden sm:inline">Statistics</span>
-                  </>
-                ) : (
-                  <span className="truncate max-w-full">{tab.label}</span>
-                )}
-              </button>
-            ))}
-          </div>
+          <Tabs value={activeTab} onValueChange={handleSelectTab}>
+            <TabsList
+              aria-label="Flashcards sections"
+              className="grid grid-cols-5 sm:flex w-full sm:w-fit max-w-full rounded-xl gap-0.5 sm:gap-1"
+            >
+              {(
+                [
+                  {
+                    id: 'overview',
+                    label: 'Overview',
+                    icon: <LayoutDashboard className="size-4 sm:size-3.5 shrink-0" />,
+                  },
+                  {
+                    id: 'statistics',
+                    label: 'Statistics',
+                    icon: <BarChart3 className="size-4 sm:size-3.5 shrink-0" />,
+                  },
+                  {
+                    id: 'decks',
+                    label: 'Decks',
+                    icon: <FolderKanban className="size-4 sm:size-3.5 shrink-0" />,
+                  },
+                  {
+                    id: 'exams',
+                    label: 'Exams',
+                    icon: <CalendarClock className="size-4 sm:size-3.5 shrink-0" />,
+                  },
+                  {
+                    id: 'cards',
+                    label: 'Cards',
+                    icon: <Layers className="size-4 sm:size-3.5 shrink-0" />,
+                  },
+                ] as const
+              ).map((tab) => (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="flex-col sm:flex-row gap-0.5 sm:gap-1.5 rounded-lg px-0.5 min-[360px]:px-1 sm:px-3 py-1.5 text-[9px] min-[360px]:text-[10px] sm:text-xs min-w-0"
+                >
+                  {tab.icon}
+                  {tab.id === 'statistics' ? (
+                    <>
+                      <span className="sm:hidden truncate max-w-full">Stats</span>
+                      <span className="hidden sm:inline">Statistics</span>
+                    </>
+                  ) : (
+                    <span className="truncate max-w-full">{tab.label}</span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
 
         {/* Tab Body */}
@@ -749,6 +745,7 @@ export const FlashcardsHome = memo(function FlashcardsHome({
             settings={settings}
             now={now}
             onOpenRem={onOpenRem}
+            onStudyCustomCards={onStudyCustomCards}
           />
         )}
       </div>

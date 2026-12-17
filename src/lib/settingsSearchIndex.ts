@@ -2,6 +2,7 @@ export type SettingsTabId =
   | 'general'
   | 'appearance'
   | 'editor'
+  | 'templates'
   | 'scheduler'
   | 'stats'
   | 'syncing'
@@ -33,6 +34,7 @@ export const SETTINGS_TAB_LABELS: Record<SettingsTabId, string> = {
   general: 'General',
   appearance: 'Appearance',
   editor: 'Editor & Reading',
+  templates: 'Templates',
   scheduler: 'Scheduler',
   stats: 'Stats & Privacy',
   syncing: 'Syncing',
@@ -214,6 +216,24 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     keywords: ['toolbar', 'insert', 'bottom bar', 'floating'],
   },
 
+  // Templates
+  {
+    id: 'templates-manage',
+    tab: 'templates',
+    title: 'Study Templates',
+    description:
+      'Create, edit, customize, and manage reusable note templates.',
+    keywords: [
+      'template',
+      'templates',
+      'cornell',
+      'lecture',
+      'reusable',
+      '/template',
+      'snippet',
+    ],
+  },
+
   // Scheduler
   {
     id: 'scheduler-preset',
@@ -371,6 +391,23 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     title: 'Tutor Style & AI Response Language',
     description: 'Pick Socratic, Concise, or Detailed style and override AI response language.',
     keywords: ['socratic', 'concise', 'detailed', 'tutor style', 'ai language'],
+  },
+  {
+    id: 'ai-voice',
+    tab: 'ai',
+    title: 'Voice Input & Audio Transcription',
+    description:
+      'Use Gemini, OpenAI, or Groq Whisper for accurate flashcard dictation.',
+    keywords: [
+      'voice',
+      'mic',
+      'microphone',
+      'speech',
+      'whisper',
+      'transcribe',
+      'dictation',
+      'audio',
+    ],
   },
 
   // Data & More

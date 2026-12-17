@@ -441,21 +441,42 @@ export function buildSemanticGradeSystemPrompt(params: {
   config: AiProviderConfig
   appLanguage: SupportedLocale
   customInstructions?: string | null
+  structuredMode?: 'unordered' | 'ordered' | null
+  hasItemIds?: boolean
 }): string {
   const langLine = getLanguageDirective(params.config, params.appLanguage)
   const customLine = formatCustomInstructionsLine(params.customInstructions)
+
+  const listRules: string[] = []
+  if (params.structuredMode === 'unordered') {
+    listRules.push(
+      'This is an UNORDERED list card. Order does NOT matter — award credit for each reference item the student recalls conceptually regardless of order.',
+    )
+  } else if (params.structuredMode === 'ordered') {
+    listRules.push(
+      'This is an ORDERED sequence card. Both item accuracy and step order matter.',
+    )
+  }
 
   return [
     'You are openCard AI Exam Grader evaluating a student short-answer response by conceptual meaning rather than exact wording.',
     langLine,
     ...(customLine ? [customLine] : []),
+    ...listRules,
     'Grading rubric:',
     '- "correct": captures the core meaning accurately; valid paraphrases, synonyms, and equivalent explanations count as "correct".',
     '- "partial": shows real partial understanding or hits part of a multi-part answer, but omits an essential mechanism, condition, or qualifier.',
     '- "incorrect": factually wrong, opposite, confused with a different concept, or too vague to show understanding.',
     'Keep "explanation" concise (1-2 crisp sentences) and address the learner directly in second person ("You ..."). Put the specific missing or imprecise detail directly in "missedNuance" when verdict is "partial" or "incorrect" without repeating "Missing ..." (or "" when "correct").',
+    ...(params.hasItemIds
+      ? [
+          'For each numbered/bracketed item `[id]` in Reference items that the student omitted or got wrong, include its exact `id` string in "missedItemIds" (use [] when verdict is "correct").',
+        ]
+      : []),
     'Return ONLY valid compact JSON matching this exact object schema (no prose outside JSON):',
-    '{"verdict":"correct"|"partial"|"incorrect","explanation":"Brief feedback","missedNuance":""}',
+    params.hasItemIds
+      ? '{"verdict":"correct"|"partial"|"incorrect","explanation":"Brief feedback","missedNuance":"","missedItemIds":[]}'
+      : '{"verdict":"correct"|"partial"|"incorrect","explanation":"Brief feedback","missedNuance":""}',
   ].join('\n')
 }
 

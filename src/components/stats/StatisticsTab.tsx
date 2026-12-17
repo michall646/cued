@@ -32,6 +32,12 @@ import {
 import { ActivityHeatmap, type HeatmapDayItem } from '@/components/stats/ActivityHeatmap'
 import { Button } from '@/components/ui/button'
 import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+} from '@/components/ui/tabs'
+import {
   ChartContainer,
   ChartLegend,
   ChartLegendContent,
@@ -411,23 +417,31 @@ export function StatisticsTab({
           <div
             role="group"
             aria-label="Time range"
-            className="inline-flex rounded-lg border bg-card/40 p-0.5 max-w-full overflow-x-auto no-scrollbar"
+            className={cn(
+              'inline-flex max-w-full overflow-x-auto no-scrollbar',
+              TABS_LIST_SM_CLASS,
+            )}
           >
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRange(opt.value)}
-                className={cn(
-                  'px-2.5 py-1.5 sm:py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer',
-                  range === opt.value
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {RANGE_OPTIONS.map((opt) => {
+              const active = range === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRange(opt.value)}
+                  className={cn(
+                    TABS_TRIGGER_BASE_CLASS,
+                    'px-2.5 py-1.5 sm:py-1 text-xs whitespace-nowrap shrink-0',
+                    active
+                      ? TABS_TRIGGER_ACTIVE_CLASS
+                      : TABS_TRIGGER_INACTIVE_CLASS,
+                  )}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
           </div>
 
           <select
@@ -733,27 +747,35 @@ export function StatisticsTab({
                 </span>
               </h3>
             </div>
-            <div className="inline-flex rounded-md border bg-background p-0.5 text-[11px]">
+            <div
+              role="group"
+              aria-label="Trend metric"
+              className={cn('inline-flex rounded-md text-[11px]', TABS_LIST_SM_CLASS)}
+            >
               <button
                 type="button"
+                aria-pressed={trendMode === 'retention'}
                 onClick={() => setTrendMode('retention')}
                 className={cn(
-                  'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                  TABS_TRIGGER_BASE_CLASS,
+                  'px-2 py-1 sm:py-0.5 rounded',
                   trendMode === 'retention'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? TABS_TRIGGER_ACTIVE_CLASS
+                    : TABS_TRIGGER_INACTIVE_CLASS,
                 )}
               >
                 Retention %
               </button>
               <button
                 type="button"
+                aria-pressed={trendMode === 'volume'}
                 onClick={() => setTrendMode('volume')}
                 className={cn(
-                  'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                  TABS_TRIGGER_BASE_CLASS,
+                  'px-2 py-1 sm:py-0.5 rounded',
                   trendMode === 'volume'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
+                    ? TABS_TRIGGER_ACTIVE_CLASS
+                    : TABS_TRIGGER_INACTIVE_CLASS,
                 )}
               >
                 Volume & Time
@@ -1030,27 +1052,35 @@ export function StatisticsTab({
               <div className="rounded-xl border bg-background/50 p-3.5 space-y-2.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold">Session Fatigue Curve</span>
-                  <div className="inline-flex rounded-md border bg-background p-0.5 text-[11px]">
+                  <div
+                    role="group"
+                    aria-label="Fatigue x-axis"
+                    className={cn('inline-flex rounded-md text-[11px]', TABS_LIST_SM_CLASS)}
+                  >
                     <button
                       type="button"
+                      aria-pressed={fatigueMode === 'minutes'}
                       onClick={() => setFatigueMode('minutes')}
                       className={cn(
-                        'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                        TABS_TRIGGER_BASE_CLASS,
+                        'px-2 py-1 sm:py-0.5 rounded',
                         fatigueMode === 'minutes'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
+                          ? TABS_TRIGGER_ACTIVE_CLASS
+                          : TABS_TRIGGER_INACTIVE_CLASS,
                       )}
                     >
                       Minutes
                     </button>
                     <button
                       type="button"
+                      aria-pressed={fatigueMode === 'position'}
                       onClick={() => setFatigueMode('position')}
                       className={cn(
-                        'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                        TABS_TRIGGER_BASE_CLASS,
+                        'px-2 py-1 sm:py-0.5 rounded',
                         fatigueMode === 'position'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
+                          ? TABS_TRIGGER_ACTIVE_CLASS
+                          : TABS_TRIGGER_INACTIVE_CLASS,
                       )}
                     >
                       Card Position
@@ -1110,27 +1140,35 @@ export function StatisticsTab({
               <div className="rounded-xl border bg-background/50 p-3.5 space-y-2.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold">Time of Day Performance</span>
-                  <div className="inline-flex rounded-md border bg-background p-0.5 text-[11px]">
+                  <div
+                    role="group"
+                    aria-label="Time of day grouping"
+                    className={cn('inline-flex rounded-md text-[11px]', TABS_LIST_SM_CLASS)}
+                  >
                     <button
                       type="button"
+                      aria-pressed={timeMode === 'blocks'}
                       onClick={() => setTimeMode('blocks')}
                       className={cn(
-                        'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                        TABS_TRIGGER_BASE_CLASS,
+                        'px-2 py-1 sm:py-0.5 rounded',
                         timeMode === 'blocks'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
+                          ? TABS_TRIGGER_ACTIVE_CLASS
+                          : TABS_TRIGGER_INACTIVE_CLASS,
                       )}
                     >
                       Blocks
                     </button>
                     <button
                       type="button"
+                      aria-pressed={timeMode === 'hourly'}
                       onClick={() => setTimeMode('hourly')}
                       className={cn(
-                        'px-2 py-1 sm:py-0.5 rounded cursor-pointer',
+                        TABS_TRIGGER_BASE_CLASS,
+                        'px-2 py-1 sm:py-0.5 rounded',
                         timeMode === 'hourly'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
+                          ? TABS_TRIGGER_ACTIVE_CLASS
+                          : TABS_TRIGGER_INACTIVE_CLASS,
                       )}
                     >
                       24h Hourly

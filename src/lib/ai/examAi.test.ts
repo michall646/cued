@@ -281,4 +281,45 @@ describe('examAi', () => {
       parseSmartDistractorsResponse('[{"cardId":"x","distractors":["A","B"]}]'),
     ).toEqual([{ cardId: 'x', distractors: ['A', 'B'] }])
   })
+
+  it('grades unordered multiline items with item IDs, ignores order, and filters missedItemIds', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonStreamResponse(
+        JSON.stringify({
+          verdict: 'partial',
+          explanation: 'You recalled one of the two remaining fat-soluble vitamins.',
+          missedNuance: 'Omitted Vitamin K.',
+          missedItemIds: ['i-k', 'hallucinated-id'],
+        }),
+      ),
+    )
+
+    const result = await gradeTypeInAnswerWithAi({
+      prompt: 'Fat-soluble vitamins',
+      expectedAnswer: 'Vitamin D\nVitamin K',
+      userAnswer: 'Vitamin D',
+      expectedItems: [
+        { remId: 'i-d', text: 'Vitamin D', depth: 0 },
+        { remId: 'i-k', text: 'Vitamin K', depth: 0 },
+      ],
+      alreadyRecalledItems: [
+        { remId: 'i-a', text: 'Vitamin A', depth: 0 },
+        { remId: 'i-e', text: 'Vitamin E', depth: 0 },
+      ],
+      isUnorderedList: true,
+      config: TEST_CONFIG,
+      appLanguage: 'en',
+    })
+
+    expect(result.verdict).toBe('partial')
+    expect(result.missedItemIds).toEqual(['i-k'])
+
+    const [, init] = fetchMock.mock.calls[0]!
+    const body = JSON.parse(String(init.body))
+    expect(body.messages[0].content).toContain('UNORDERED list card')
+    expect(body.messages[1].content).toContain('- [i-d] Vitamin D')
+    expect(body.messages[1].content).toContain('- [i-k] Vitamin K')
+    expect(body.messages[1].content).toContain('Already recalled in a prior review')
+    expect(body.messages[1].content).toContain('Vitamin A')
+  })
 })

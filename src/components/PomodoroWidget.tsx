@@ -383,7 +383,11 @@ export const PomodoroWidget = memo(function PomodoroWidget({
               </Button>
             )}
 
-            <div className="grid grid-cols-3 gap-1">
+            <div
+              role="group"
+              aria-label="Timer phase"
+              className="grid grid-cols-3 gap-1"
+            >
               {(
                 [
                   ['focus', 'Focus'],
@@ -394,6 +398,7 @@ export const PomodoroWidget = memo(function PomodoroWidget({
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={phase === key}
                   onClick={() => switchPhase(key)}
                   className={cn(
                     'rounded-md py-2 sm:py-1.5 text-xs font-medium border transition-colors cursor-pointer',
@@ -441,11 +446,12 @@ export const PomodoroWidget = memo(function PomodoroWidget({
                   return (
                     <Button
                       key={p.label}
-                      variant={isActive ? 'secondary' : 'outline'}
+                      aria-pressed={isActive}
+                      variant={isActive ? 'default' : 'outline'}
                       size="sm"
                       className={cn(
                         'h-8 sm:h-7 text-xs',
-                        isActive && 'border-primary/40 font-semibold',
+                        isActive && 'font-semibold',
                       )}
                       onClick={() =>
                         applyPreset(p.focusMin, p.shortBreakMin, p.longBreakMin)

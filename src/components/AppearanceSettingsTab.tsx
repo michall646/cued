@@ -27,6 +27,15 @@ import {
 } from '@/components/settings/SettingsPrimitives'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs'
 import { triggerFileDownload } from '@/lib/exportWorkspace'
 import { HIGHLIGHT_COLORS } from '@/lib/highlights'
 import {
@@ -674,34 +683,23 @@ export function AppearanceSettingsTab({
   return (
     <div className="space-y-5">
       {/* Sub-tab navigation */}
-      <div
-        role="tablist"
-        aria-label="Appearance sections"
-        className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
-      >
-        {subTabs.map((item) => {
-          const Icon = item.icon
-          const active = subTab === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSubTab(item.id)}
-              className={cn(
-                'flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 min-h-9 sm:min-h-8 text-xs font-medium transition-colors cursor-pointer truncate',
-                active
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-              )}
-            >
-              <Icon className="size-3.5 shrink-0" />
-              <span className="truncate">{item.label}</span>
-            </button>
-          )
-        })}
-      </div>
+      <Tabs value={subTab} onValueChange={setSubTab}>
+        <TabsList aria-label="Appearance sections" className="grid grid-cols-3">
+          {subTabs.map((item) => {
+            const Icon = item.icon
+            return (
+              <TabsTrigger
+                key={item.id}
+                value={item.id}
+                className="min-h-9 sm:min-h-8 truncate"
+              >
+                <Icon className="size-3.5 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </TabsTrigger>
+            )
+          })}
+        </TabsList>
+      </Tabs>
 
       {/* -------------------------------------------------------------------- */}
       {/* 1. THEMES                                                            */}
@@ -1249,22 +1247,31 @@ export function AppearanceSettingsTab({
                     <span>Import JSON</span>
                   </Button>
                 )}
-                <div className="inline-flex rounded-md border bg-background p-0.5 gap-0.5">
-                  {(['all', 'light', 'dark'] as const).map((filter) => (
-                    <button
-                      key={filter}
-                      type="button"
-                      onClick={() => setPresetFilter(filter)}
-                      className={cn(
-                        'rounded px-2 py-0.5 text-[11px] font-medium capitalize cursor-pointer',
-                        presetFilter === filter
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {filter}
-                    </button>
-                  ))}
+                <div
+                  role="group"
+                  aria-label="Filter presets by color scheme"
+                  className={cn('inline-flex rounded-md', TABS_LIST_SM_CLASS)}
+                >
+                  {(['all', 'light', 'dark'] as const).map((filter) => {
+                    const active = presetFilter === filter
+                    return (
+                      <button
+                        key={filter}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setPresetFilter(filter)}
+                        className={cn(
+                          TABS_TRIGGER_BASE_CLASS,
+                          'rounded px-2 py-0.5 text-[11px] capitalize',
+                          active
+                            ? TABS_TRIGGER_ACTIVE_CLASS
+                            : TABS_TRIGGER_INACTIVE_CLASS,
+                        )}
+                      >
+                        {filter}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo } from 'react'
+import type { WikiLinkOpenRef } from '@/components/FormattedText'
 import type { BlockDropPlacement } from '@/components/editor/outlinerCommands'
 import type { BulletDotsMode } from '@/lib/settingsStore'
 import type { Card, Rem } from '@/types/domain'
@@ -15,7 +16,9 @@ export interface EditorBlockHostApi {
     placement: BlockDropPlacement,
   ) => void
   onOpenCardConfig: (remId: string, anchorRect: DOMRect) => void
-  onOpenReference: (title: string) => void
+  onOpenReference: (ref: WikiLinkOpenRef) => void
+  onOpenInSplit?: (remId: string) => void
+  onOpenTemplatePicker?: (afterRemId: string | null) => void
   onZoomRem: (remId: string) => void
   onOpenBlockMenu: (remId: string, anchorRect: DOMRect) => void
   onInsertBlockBelow: (remId: string, openSlash?: boolean) => void

@@ -256,4 +256,70 @@ describe('CardsTab', () => {
       root.unmount()
     })
   })
+
+  it('supports Flagged filter, flag note display, and Study Filtered callback', async () => {
+    const now = 1_700_000_000_000
+    const onStudyCustomCards = vi.fn()
+    const allRems: Rem[] = [
+      makeRem({ id: 'doc-1', content: 'Bio' }),
+      makeRem({ id: 'b1', parentId: 'doc-1', type: 'bullet', content: 'Q1 :: A1' }),
+      makeRem({ id: 'b2', parentId: 'doc-1', type: 'bullet', content: 'Q2 :: A2' }),
+    ]
+    const allCards: Card[] = [
+      makeCard({
+        id: 'c1',
+        remId: 'b1',
+        prompt: 'Q1',
+        answer: 'A1',
+        flagged: true,
+        flagNote: 'Clarify wording',
+      }),
+      makeCard({
+        id: 'c2',
+        remId: 'b2',
+        prompt: 'Q2',
+        answer: 'A2',
+        flagged: false,
+      }),
+    ]
+
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(
+        <CardsTab
+          allRems={allRems}
+          allCards={allCards}
+          settings={DEFAULT_SETTINGS}
+          now={now}
+          onOpenRem={vi.fn()}
+          onStudyCustomCards={onStudyCustomCards}
+        />,
+      )
+    })
+
+    expect(container.textContent).toContain('Note: Clarify wording')
+    const flaggedBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.startsWith('Flagged'),
+    )!
+    expect(flaggedBtn.textContent).toBe('Flagged1')
+
+    await act(async () => {
+      flaggedBtn.click()
+    })
+
+    expect(container.textContent).toContain('Q1')
+    expect(container.textContent).not.toContain('Q2')
+
+    const studyFilteredBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="cards-study-filtered-btn"]',
+    )!
+    await act(async () => {
+      studyFilteredBtn.click()
+    })
+    expect(onStudyCustomCards).toHaveBeenCalledWith(['c1'], 'Flagged Cards')
+
+    await act(async () => {
+      root.unmount()
+    })
+  })
 })

@@ -48,7 +48,9 @@ import type {
   AiProviderPresetId,
   AiResponseLanguage,
   AiTutorStyle,
+  AiVoiceEngine,
 } from '@/lib/ai/types'
+import { resolveVoiceTranscriptionTarget } from '@/lib/ai/voiceTranscribe'
 import { LOCALE_OPTIONS } from '@/lib/i18n'
 import type { SupportedLocale } from '@/lib/settingsStore'
 import { cn } from '@/lib/utils'
@@ -133,7 +135,16 @@ export function AiSettingsTab({
     draft.model.trim() !== savedConfig.model.trim() ||
     draft.sessionOnly !== savedConfig.sessionOnly ||
     draft.tutorStyle !== savedConfig.tutorStyle ||
-    draft.responseLanguage !== savedConfig.responseLanguage
+    draft.responseLanguage !== savedConfig.responseLanguage ||
+    (draft.voiceEngine ?? 'auto') !== (savedConfig.voiceEngine ?? 'auto') ||
+    (draft.voiceLanguage ?? 'auto') !== (savedConfig.voiceLanguage ?? 'auto') ||
+    (draft.transcriptionModel ?? '').trim() !==
+      (savedConfig.transcriptionModel ?? '').trim()
+
+  const voiceTargetPreview = useMemo(
+    () => resolveVoiceTranscriptionTarget({ ...draft, enabled: true }),
+    [draft],
+  )
 
   useEffect(() => {
     onDirtyChange?.(hasUnsavedChanges)
@@ -726,6 +737,100 @@ export function AiSettingsTab({
                 </option>
               ))}
             </SettingsSelect>
+          </SettingRow>
+        </SettingsGroup>
+
+        {/* Voice Input (Dictation) */}
+        <SettingsGroup
+          title="Voice Input (Dictation)"
+          settingId="ai-voice"
+          highlighted={highlightedSettingId === 'ai-voice'}
+        >
+          <SettingRow
+            label="Voice Engine"
+            htmlFor="ai-voice-engine"
+            description={
+              (draft.voiceEngine ?? 'auto') === 'browser'
+                ? 'Uses the browser Web Speech API directly (no audio sent to AI).'
+                : voiceTargetPreview
+                  ? `Active: ${voiceTargetPreview.label} (${voiceTargetPreview.model}). Sends recorded audio for accurate multilingual & technical transcription.`
+                  : 'Active provider does not support audio transcription — save an OpenAI, Groq, or Gemini key, or switch to Browser Speech.'
+            }
+          >
+            <SettingsSelect
+              id="ai-voice-engine"
+              aria-label="Voice Engine"
+              value={draft.voiceEngine ?? 'auto'}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  voiceEngine: e.target.value as AiVoiceEngine,
+                }))
+              }
+            >
+              <option value="auto">Auto (AI transcription when available)</option>
+              <option value="ai">AI Transcription (Whisper / Gemini)</option>
+              <option value="browser">Browser Speech (Web Speech API)</option>
+            </SettingsSelect>
+          </SettingRow>
+
+          <SettingRow
+            label="Dictation Language"
+            htmlFor="ai-voice-language"
+            description="Hint spoken language for more accurate flashcard dictation."
+          >
+            <SettingsSelect
+              id="ai-voice-language"
+              aria-label="Dictation Language"
+              value={draft.voiceLanguage ?? 'auto'}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  voiceLanguage: e.target.value as AiResponseLanguage,
+                }))
+              }
+            >
+              <option value="auto">
+                Match app language ({appLocaleMeta.nativeName})
+              </option>
+              {LOCALE_OPTIONS.map((loc) => (
+                <option key={loc.code} value={loc.code}>
+                  {loc.nativeName} ({loc.code.toUpperCase()})
+                </option>
+              ))}
+            </SettingsSelect>
+          </SettingRow>
+
+          <SettingRow
+            label="Transcription Model (Optional)"
+            htmlFor="ai-transcription-model"
+            description="Leave blank to use your provider's recommended speech model."
+          >
+            <input
+              id="ai-transcription-model"
+              type="text"
+              aria-label="Transcription Model"
+              value={draft.transcriptionModel ?? ''}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  transcriptionModel: e.target.value,
+                }))
+              }
+              placeholder={
+                draft.providerId === 'gemini'
+                  ? draft.model || 'gemini-4-hydrogen'
+                  : draft.presetId === 'groq'
+                    ? 'whisper-large-v3-turbo'
+                    : draft.presetId === 'mistral'
+                      ? 'voxtral-mini-latest'
+                      : draft.presetId === 'openai'
+                        ? 'gpt-4o-mini-transcribe'
+                        : 'whisper-1'
+              }
+              spellCheck={false}
+              className="w-full sm:w-56 rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs font-mono outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
           </SettingRow>
         </SettingsGroup>
 

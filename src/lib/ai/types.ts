@@ -23,6 +23,8 @@ export type AiTutorStyle = 'socratic' | 'concise' | 'detailed'
 
 export type AiResponseLanguage = 'auto' | SupportedLocale
 
+export type AiVoiceEngine = 'auto' | 'ai' | 'browser'
+
 export interface AiChatMessage {
   role: 'system' | 'user' | 'assistant'
   content: string
@@ -42,6 +44,12 @@ export interface AiProviderConfig {
   tutorStyle: AiTutorStyle
   /** 'auto' defaults to settings.language from settingsStore. */
   responseLanguage: AiResponseLanguage
+  /** Dictation engine preference for voice input ('auto' prefers AI transcription when available). */
+  voiceEngine?: AiVoiceEngine
+  /** Language override for voice input ('auto' uses settings.language). */
+  voiceLanguage?: AiResponseLanguage
+  /** Optional model override for audio transcription (e.g., whisper-1, gpt-4o-mini-transcribe). */
+  transcriptionModel?: string
 }
 
 export interface AiChatRequest {

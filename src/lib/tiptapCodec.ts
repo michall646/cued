@@ -11,6 +11,7 @@ import {
   parseInlineMarkdown,
   type InlineNode,
 } from '@/lib/markdownParser'
+import { formatWikiLinkRaw } from '@/lib/referenceParser'
 import { getTableContentSummary } from '@/lib/tableData'
 import { compareOrderKeys } from '@/lib/tree'
 import type { HighlightColor, Rem, RemTableData } from '@/types/domain'
@@ -82,7 +83,11 @@ function inlineNodesToTipTap(
       case 'wikilink':
         out.push({
           type: 'wikiLink',
-          attrs: { title: node.title },
+          attrs: {
+            targetId: node.targetId ?? null,
+            title: node.title,
+            alias: node.alias ?? null,
+          },
           ...(activeMarks.length > 0 ? { marks: [...activeMarks] } : {}),
         })
         break
@@ -406,8 +411,17 @@ function serializePlainMarks(text: string, marks: MarkJSON[]): string {
 function serializeInlineAtom(node: JSONContent, marks: MarkJSON[]): string {
   let raw = ''
   if (node.type === 'wikiLink') {
+    const targetId =
+      typeof node.attrs?.targetId === 'string' && node.attrs.targetId
+        ? node.attrs.targetId
+        : null
     const title = String(node.attrs?.title ?? '').trim()
-    raw = title ? `[[${title}]]` : ''
+    const alias =
+      typeof node.attrs?.alias === 'string' && node.attrs.alias.trim()
+        ? node.attrs.alias.trim()
+        : null
+    const formatted = formatWikiLinkRaw({ targetId, title, alias })
+    raw = formatted ? `[[${formatted}]]` : ''
   } else if (node.type === 'mathInline') {
     const latex = String(node.attrs?.latex ?? '').trim()
     if (!latex) return ''

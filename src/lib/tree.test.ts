@@ -242,4 +242,36 @@ describe('tree helpers', () => {
     ])
     expect(collectSubtreeIds(all, 'cyc1', activeMap)).toEqual(['cyc1', 'cyc2'])
   })
+
+  it('includes study portals and respects portalHiddenChildIds when requested', () => {
+    const doc = makeRem({ id: 'doc', parentId: null, type: 'document', orderKey: 'a0' })
+    const portalIncluded = makeRem({
+      id: 'p1',
+      parentId: 'doc',
+      type: 'portal',
+      portalTargetId: 'target-doc',
+      portalIncludeInStudy: true,
+      portalHiddenChildIds: ['t-hidden'],
+      orderKey: 'a0',
+    })
+    const portalExcluded = makeRem({
+      id: 'p2',
+      parentId: 'doc',
+      type: 'portal',
+      portalTargetId: 'other-doc',
+      portalIncludeInStudy: false,
+      orderKey: 'a1',
+    })
+    const targetDoc = makeRem({ id: 'target-doc', parentId: null, type: 'document', orderKey: 'a1' })
+    const tVisible = makeRem({ id: 't-vis', parentId: 'target-doc', orderKey: 'a0' })
+    const tHidden = makeRem({ id: 't-hidden', parentId: 'target-doc', orderKey: 'a1' })
+    const otherDoc = makeRem({ id: 'other-doc', parentId: null, type: 'document', orderKey: 'a2' })
+    const otherChild = makeRem({ id: 'o1', parentId: 'other-doc', orderKey: 'a0' })
+
+    const all = [doc, portalIncluded, portalExcluded, targetDoc, tVisible, tHidden, otherDoc, otherChild]
+    expect(collectSubtreeIds(all, 'doc')).toEqual(['doc', 'p1', 'p2'])
+    expect(
+      collectSubtreeIds(all, 'doc', undefined, { includeStudyPortals: true }),
+    ).toEqual(['doc', 'p1', 'target-doc', 'p2', 't-vis'])
+  })
 })

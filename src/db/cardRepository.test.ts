@@ -1156,4 +1156,45 @@ describe('exam scope enforcement, per-scope pacing, and deferral status', () => 
     })
     expect(focusedAfter.queue.map((c) => c.id)).toEqual(['cb-learn'])
   })
+
+  it('supports customCardIds and includes study-enabled portals in scope queues', () => {
+    const portalRem: Rem = {
+      id: 'portal-1',
+      parentId: 'doc-a',
+      orderKey: 'a9',
+      type: 'portal',
+      content: '',
+      portalTargetId: 'doc-b',
+      portalIncludeInStudy: true,
+      portalHiddenChildIds: ['b-b2'],
+      isPinned: false,
+      collapsed: false,
+      tags: [],
+      createdAt: now,
+      updatedHlc: '1',
+      deletedAt: null,
+    }
+    const cA = makeCard('ca-1', 'b-a1', now)
+    const cB1 = makeCard('cb-1', 'b-b1', now)
+    const cB2 = makeCard('cb-2', 'b-b2', now)
+    const cSusp = { ...makeCard('cb-susp', 'b-a2', now), suspended: true }
+
+    const customStatus = getScopeQueueStatus({
+      allRems: rems,
+      allCards: [cA, cB1, cB2, cSusp],
+      customCardIds: ['cb-2', 'cb-susp'],
+      cramMode: true,
+      now,
+    })
+    expect(customStatus.queue.map((c) => c.id)).toEqual(['cb-2'])
+
+    const portalStatus = getScopeQueueStatus({
+      allRems: [...rems, portalRem],
+      allCards: [cA, cB1, cB2],
+      scopeRemId: 'doc-a',
+      cramMode: true,
+      now,
+    })
+    expect(portalStatus.queue.map((c) => c.id).sort()).toEqual(['ca-1', 'cb-1'])
+  })
 })

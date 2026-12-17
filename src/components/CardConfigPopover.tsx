@@ -12,12 +12,22 @@ import {
 import { CardKnowledgeMeter } from '@/components/CardKnowledgeMeter'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
+import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+} from '@/components/ui/tabs'
 import {
   resetCardsProgress,
   setCardsSuspendedByIds,
   setRemCardsSuspended,
 } from '@/db/cardRepository'
-import { updateRemContent } from '@/db/remRepository'
+import {
+  setRemHideExtraDetail,
+  updateRemContent,
+} from '@/db/remRepository'
 import { getCardKnowledge } from '@/lib/cardKnowledge'
 import {
   extractCardDelimiter,
@@ -34,6 +44,7 @@ import type { Card, CardDirection, Rem } from '@/types/domain'
 interface CardConfigPopoverProps {
   rem: Rem
   cards: Card[]
+  hasChildBullets?: boolean
   leechThreshold?: number
   anchorRect?: DOMRect | RectLike | null
   onClose: () => void
@@ -65,6 +76,7 @@ function getCardLabel(card: Card, idx: number): string {
 export function CardConfigPopover({
   rem,
   cards,
+  hasChildBullets = false,
   leechThreshold = 0,
   anchorRect,
   onClose,
@@ -91,6 +103,14 @@ export function CardConfigPopover({
   const allSuspended = cards.length > 0 && cards.every((c) => c.suspended)
   const activeCount = cards.filter((c) => !c.suspended).length
   const hasOcclusionCards = cards.some((c) => c.cardType === 'image_occlusion')
+  const supportsExtraDetail =
+    hasChildBullets &&
+    cards.some(
+      (c) =>
+        c.cardType === 'basic' ||
+        c.cardType === 'cloze' ||
+        c.cardType === 'image_occlusion',
+    )
   const hasProgress = cards.some((c) => c.reps > 0 || c.lapses > 0)
 
   useEffect(() => {
@@ -340,7 +360,7 @@ export function CardConfigPopover({
           <div
             role="group"
             aria-label="Answer format"
-            className="grid grid-cols-2 gap-0.5 rounded-lg border bg-muted/50 p-0.5"
+            className={cn('grid grid-cols-2', TABS_LIST_SM_CLASS)}
           >
             {(
               [
@@ -356,10 +376,11 @@ export function CardConfigPopover({
                   aria-pressed={active}
                   onClick={() => void handleChildKindChange(kindVal)}
                   className={cn(
-                    'rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    TABS_TRIGGER_BASE_CLASS,
+                    'px-2 py-1.5 text-xs',
                     active
-                      ? 'bg-primary text-primary-foreground shadow-xs font-medium'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+                      ? TABS_TRIGGER_ACTIVE_CLASS
+                      : TABS_TRIGGER_INACTIVE_CLASS,
                   )}
                 >
                   {label}
@@ -378,7 +399,7 @@ export function CardConfigPopover({
           <div
             role="group"
             aria-label="Card direction"
-            className="grid grid-cols-3 gap-0.5 rounded-lg border bg-muted/50 p-0.5"
+            className={cn('grid grid-cols-3', TABS_LIST_SM_CLASS)}
           >
             {directionOptions.map((opt) => {
               const Icon = opt.icon
@@ -390,10 +411,11 @@ export function CardConfigPopover({
                   aria-pressed={active}
                   onClick={() => void handleDirectionChange(opt.value)}
                   className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    TABS_TRIGGER_BASE_CLASS,
+                    'px-2 py-1.5 text-xs',
                     active
-                      ? 'bg-primary text-primary-foreground shadow-xs font-medium'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+                      ? TABS_TRIGGER_ACTIVE_CLASS
+                      : TABS_TRIGGER_INACTIVE_CLASS,
                   )}
                 >
                   <Icon className="size-3.5" />
@@ -402,6 +424,26 @@ export function CardConfigPopover({
               )
             })}
           </div>
+        </div>
+      )}
+
+      {supportsExtraDetail && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-card/40 px-3 py-2">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-foreground">
+              Show child bullets on back
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              Extra detail after reveal
+            </div>
+          </div>
+          <Switch
+            aria-label="Show child bullets on back"
+            checked={!rem.hideExtraDetail}
+            onCheckedChange={(checked) =>
+              void setRemHideExtraDetail(rem.id, !checked)
+            }
+          />
         </div>
       )}
 

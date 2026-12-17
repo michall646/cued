@@ -120,13 +120,26 @@ describe('SettingsModal', () => {
     expect(dialog.getAttribute('data-mobile-view')).toBe('home')
 
     // Click Scheduler nav row -> transitions to detail view
+    const generalNav = container.querySelector(
+      '[data-settings-nav="general"]',
+    ) as HTMLButtonElement
     const schedulerNav = container.querySelector(
       '[data-settings-nav="scheduler"]',
     ) as HTMLButtonElement
+    expect(generalNav.getAttribute('aria-current')).toBe('page')
+    expect(generalNav.className).toContain('md:bg-primary')
+    expect(generalNav.className).toContain('md:text-primary-foreground')
     expect(schedulerNav).not.toBeNull()
+    expect(schedulerNav.getAttribute('aria-current')).toBeNull()
+    expect(schedulerNav.className).not.toContain('md:bg-primary')
     act(() => {
       schedulerNav.click()
     })
+    expect(schedulerNav.getAttribute('aria-current')).toBe('page')
+    expect(schedulerNav.className).toContain('md:bg-primary')
+    expect(schedulerNav.className).toContain('md:text-primary-foreground')
+    expect(generalNav.getAttribute('aria-current')).toBeNull()
+    expect(generalNav.className).not.toContain('md:bg-primary')
     expect(dialog.getAttribute('data-mobile-view')).toBe('detail')
     expect(dialog.querySelector('h2')?.textContent).toBe('Scheduler')
 
@@ -461,6 +474,31 @@ describe('SettingsModal', () => {
         delete (navigator as unknown as Record<string, unknown>).clipboard
       }
     }
+  })
+
+  it('opens the Templates tab and displays built-in and saved templates', () => {
+    const { root } = renderModal({ initialTab: 'general' })
+
+    const templatesNav = container.querySelector(
+      '[data-settings-nav="templates"]',
+    ) as HTMLButtonElement | null
+    expect(templatesNav).not.toBeNull()
+
+    act(() => {
+      templatesNav!.click()
+    })
+
+    expect(container.textContent).toContain('How to Use Templates')
+    expect(container.textContent).toContain('My Saved Templates')
+    expect(container.textContent).toContain('Built-in Templates')
+    expect(container.textContent).toContain('Lecture Notes')
+    expect(
+      container.querySelector('[data-testid="settings-new-template-btn"]'),
+    ).not.toBeNull()
+
+    act(() => {
+      root.unmount()
+    })
   })
 })
 

@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   ChevronRight,
+  Columns2,
   FolderPlus,
   GraduationCap,
   Layers,
@@ -65,6 +66,7 @@ interface SidebarProps {
   isDark?: boolean
   onToggleTheme?: () => void
   onSelectRem: (id: string) => void
+  onOpenInSplit?: (id: string) => void
   onDeletedActiveRem: (deletedSubtreeIds: Set<string>) => void
   onDeletedRem: (deleted: {
     id: string
@@ -161,6 +163,7 @@ export const Sidebar = memo(function Sidebar({
   isDark = false,
   onToggleTheme,
   onSelectRem,
+  onOpenInSplit,
   onDeletedActiveRem,
   onDeletedRem,
   onOpenFlashcards,
@@ -445,13 +448,14 @@ export const Sidebar = memo(function Sidebar({
                   setDraggedId(null)
                   setDropTarget(null)
                 }}
+                aria-current={isActive ? 'page' : undefined}
                 className={cn(
                   'group flex items-center gap-1 rounded-md px-3 sm:px-2 py-2.5 sm:py-1.5 text-sm cursor-pointer sidebar-press',
                   isActive
-                    ? 'bg-accent text-accent-foreground font-medium'
+                    ? 'bg-primary/14 text-foreground font-semibold ring-1 ring-inset ring-primary/35'
                     : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                   isBeingDragged && 'opacity-40',
-                  isDropInside && 'ring-1 ring-primary bg-primary/10',
+                  isDropInside && 'ring-2 ring-primary bg-primary/15',
                 )}
                 style={{ paddingLeft: `${depth * 12 + 12}px` }}
                 onClick={() => {
@@ -886,6 +890,11 @@ export const Sidebar = memo(function Sidebar({
       <div className="p-2 space-y-1 border-b">
         <button
           type="button"
+          aria-current={
+            activeMode === 'flashcards' || activeMode === 'study'
+              ? 'page'
+              : undefined
+          }
           onClick={() => {
             onOpenFlashcards()
             onCloseMobile?.()
@@ -893,7 +902,7 @@ export const Sidebar = memo(function Sidebar({
           className={cn(
             'flex w-full items-center justify-between rounded-md px-3 sm:px-2.5 py-2.5 sm:py-1.5 text-sm cursor-pointer sidebar-press',
             activeMode === 'flashcards' || activeMode === 'study'
-              ? 'bg-accent text-accent-foreground font-medium'
+              ? 'bg-primary/14 text-foreground font-semibold ring-1 ring-inset ring-primary/35'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground',
           )}
         >
@@ -910,6 +919,7 @@ export const Sidebar = memo(function Sidebar({
 
         <button
           type="button"
+          aria-current={activeMode === 'exam' ? 'page' : undefined}
           onClick={() => {
             onOpenExam()
             onCloseMobile?.()
@@ -917,7 +927,7 @@ export const Sidebar = memo(function Sidebar({
           className={cn(
             'flex w-full items-center justify-between rounded-md px-3 sm:px-2.5 py-2.5 sm:py-1.5 text-sm cursor-pointer sidebar-press',
             activeMode === 'exam'
-              ? 'bg-accent text-accent-foreground font-medium'
+              ? 'bg-primary/14 text-foreground font-semibold ring-1 ring-inset ring-primary/35'
               : 'text-muted-foreground hover:bg-accent hover:text-foreground',
           )}
         >
@@ -954,6 +964,7 @@ export const Sidebar = memo(function Sidebar({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={item.id === activeRemId ? 'page' : undefined}
                   onClick={() => {
                     onSelectRem(item.id)
                     onCloseMobile?.()
@@ -961,7 +972,7 @@ export const Sidebar = memo(function Sidebar({
                   className={cn(
                     'flex w-full items-center gap-2 rounded-md px-3 sm:px-2.5 py-2.5 sm:py-1.5 text-sm text-left sidebar-press',
                     item.id === activeRemId
-                      ? 'bg-accent text-accent-foreground font-medium'
+                      ? 'bg-primary/14 text-foreground font-semibold ring-1 ring-inset ring-primary/35'
                       : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                   )}
                 >
@@ -1184,6 +1195,23 @@ export const Sidebar = memo(function Sidebar({
                 <Pencil className="size-3.5 text-muted-foreground shrink-0" />
                 <span>Rename</span>
               </button>
+
+              {!isCtxFolder && onOpenInSplit && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="sidebar-ctx-open-split"
+                  onClick={() => {
+                    const targetId = contextMenuRem.id
+                    setContextMenu(null)
+                    onOpenInSplit(targetId)
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs hover:bg-accent cursor-pointer"
+                >
+                  <Columns2 className="size-3.5 text-muted-foreground shrink-0" />
+                  <span>Open in Split Pane</span>
+                </button>
+              )}
 
               <button
                 type="button"

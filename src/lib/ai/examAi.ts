@@ -14,7 +14,7 @@ import {
   type ExamModeOption,
 } from '@/lib/examEngine'
 import type { SupportedLocale } from '@/lib/settingsStore'
-import type { Card, ExamItem, Rem } from '@/types/domain'
+import type { Card, ExamItem, Rem, StructuredCardItem } from '@/types/domain'
 
 export type SemanticGradeVerdict = 'correct' | 'partial' | 'incorrect'
 
@@ -30,6 +30,7 @@ export interface SemanticGradeResult {
   verdict: SemanticGradeVerdict
   explanation: string
   missedNuance?: string
+  missedItemIds?: string[]
   usedFallback: boolean
   fallbackReason?: 'offline' | 'private' | 'error'
 }
@@ -95,10 +96,28 @@ export function parseSemanticGradeResponse(
           : typeof obj.missed_nuance === 'string'
             ? obj.missed_nuance.trim()
             : ''
+      const rawMissedIds = Array.isArray(obj.missedItemIds)
+        ? obj.missedItemIds
+        : Array.isArray(obj.missed_item_ids)
+          ? obj.missed_item_ids
+          : null
+      const parsedMissedIds = rawMissedIds
+        ? Array.from(
+            new Set(
+              rawMissedIds
+                .filter((id): id is string => typeof id === 'string')
+                .map((id) => id.trim())
+                .filter(Boolean),
+            ),
+          )
+        : []
       return {
         verdict,
         explanation,
         ...(missedRaw && verdict !== 'correct' ? { missedNuance: missedRaw } : {}),
+        ...(parsedMissedIds.length > 0 && verdict !== 'correct'
+          ? { missedItemIds: parsedMissedIds }
+          : {}),
       }
     }
   }
@@ -150,6 +169,9 @@ export async function gradeTypeInAnswerWithAi(
     userAnswer: string
     card?: Card | null
     allRems?: Rem[]
+    expectedItems?: StructuredCardItem[]
+    alreadyRecalledItems?: StructuredCardItem[]
+    isUnorderedList?: boolean
     config: AiProviderConfig
     appLanguage: SupportedLocale
     customInstructions?: string | null
@@ -192,16 +214,47 @@ export async function gradeTypeInAnswerWithAi(
     )
   }
 
+  const hasExpectedItems = Boolean(
+    params.expectedItems && params.expectedItems.length > 0,
+  )
+  const structuredMode: 'unordered' | 'ordered' | null = params.expectedItems
+    ?.length
+    ? params.isUnorderedList
+      ? 'unordered'
+      : 'ordered'
+    : null
+
   const systemPrompt = buildSemanticGradeSystemPrompt({
     config: params.config,
     appLanguage: params.appLanguage,
     customInstructions: params.customInstructions,
+    structuredMode,
+    hasItemIds: hasExpectedItems,
   })
-  const userPrompt = [
-    `Question prompt: ${sanitizeTextForPrompt(params.prompt)}`,
-    `Reference answer: ${sanitizeTextForPrompt(params.expectedAnswer)}`,
-    `Student answer: ${sanitizeTextForPrompt(trimmedUser)}`,
-  ].join('\n')
+
+  const userPromptLines = [`Question prompt: ${sanitizeTextForPrompt(params.prompt)}`]
+  if (hasExpectedItems && params.expectedItems) {
+    userPromptLines.push('Reference items (with IDs):')
+    for (const item of params.expectedItems) {
+      userPromptLines.push(
+        `- [${item.remId}] ${sanitizeTextForPrompt(item.text)}`,
+      )
+    }
+    if (params.alreadyRecalledItems && params.alreadyRecalledItems.length > 0) {
+      userPromptLines.push(
+        'Already recalled in a prior review (DO NOT penalize the student for omitting these):',
+      )
+      for (const item of params.alreadyRecalledItems) {
+        userPromptLines.push(`- ${sanitizeTextForPrompt(item.text)}`)
+      }
+    }
+  } else {
+    userPromptLines.push(
+      `Reference answer: ${sanitizeTextForPrompt(params.expectedAnswer)}`,
+    )
+  }
+  userPromptLines.push(`Student answer: ${sanitizeTextForPrompt(trimmedUser)}`)
+  const userPrompt = userPromptLines.join('\n')
 
   try {
     const rawText = await completeJsonWithFallback(
@@ -222,8 +275,16 @@ export async function gradeTypeInAnswerWithAi(
         'error',
       )
     }
+    let filteredMissedIds = parsed.missedItemIds
+    if (filteredMissedIds && params.expectedItems) {
+      const validIds = new Set(params.expectedItems.map((i) => i.remId))
+      filteredMissedIds = filteredMissedIds.filter((id) => validIds.has(id))
+    }
     return {
       ...parsed,
+      ...(filteredMissedIds && filteredMissedIds.length > 0
+        ? { missedItemIds: filteredMissedIds }
+        : { missedItemIds: undefined }),
       usedFallback: false,
     }
   } catch (err) {

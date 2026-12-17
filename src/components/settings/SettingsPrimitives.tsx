@@ -10,6 +10,12 @@ import {
   type ThemedSelectProps,
 } from '@/components/ui/themed-select'
 import { Button } from '@/components/ui/button'
+import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+} from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 export function SettingsGroup({
@@ -499,10 +505,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn(
-        'grid gap-1 rounded-lg border bg-muted/50 p-0.5',
-        className,
-      )}
+      className={cn('grid gap-1', TABS_LIST_SM_CLASS, className)}
       style={{
         gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`,
       }}
@@ -516,10 +519,11 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             onClick={() => onSelect(opt.value)}
             className={cn(
-              'inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 min-h-9 sm:min-h-7 text-xs font-medium transition-colors cursor-pointer truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              TABS_TRIGGER_BASE_CLASS,
+              'px-2.5 py-1.5 min-h-9 sm:min-h-7 text-xs truncate',
               active
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+                ? TABS_TRIGGER_ACTIVE_CLASS
+                : TABS_TRIGGER_INACTIVE_CLASS,
             )}
           >
             {opt.icon}

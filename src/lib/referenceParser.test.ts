@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   buildRemReferences,
   extractTags,
+  extractWikiLinks,
   extractWikiLinkTitles,
   findBacklinks,
+  formatWikiLinkRaw,
+  parseWikiLinkTarget,
   resolveRemByTitle,
+  resolveWikiLink,
+  resolveWikiLinksToPlainMarkdown,
 } from '@/lib/referenceParser'
 import type { Rem, RemTableData } from '@/types/domain'
 
@@ -134,5 +139,50 @@ describe('referenceParser', () => {
       'b-table->doc1',
     ])
     expect(refs.every((r) => r.createdAt === 12345)).toBe(true)
+  })
+
+  it('parses, formats, and resolves ID-backed wiki links and aliases', () => {
+    expect(parseWikiLinkTarget('rem:doc1|Old Name|MI')).toEqual({
+      targetId: 'doc1',
+      title: 'Old Name',
+      alias: 'MI',
+      raw: 'rem:doc1|Old Name|MI',
+    })
+    expect(parseWikiLinkTarget('Heart Attack|MI')).toEqual({
+      targetId: null,
+      title: 'Heart Attack',
+      alias: 'MI',
+      raw: 'Heart Attack|MI',
+    })
+    expect(
+      formatWikiLinkRaw({
+        targetId: 'doc1',
+        title: 'Myocardial Infarction',
+        alias: 'MI',
+      }),
+    ).toBe('rem:doc1|Myocardial Infarction|MI')
+    expect(formatWikiLinkRaw({ title: 'Plain Note' })).toBe('Plain Note')
+
+    const renamedDoc: Rem = {
+      ...makeRem('doc1', 'Myocardial Infarction', 'document'),
+      aliases: ['MI', 'Heart Attack'],
+    }
+    const idLinkedBullet = makeRem(
+      'b1',
+      'See [[rem:doc1|Old Title|MI]] for details',
+      'bullet',
+    )
+    const aliasLinkedBullet = makeRem('b2', 'Also [[Heart Attack]]', 'bullet')
+    const all = [renamedDoc, idLinkedBullet, aliasLinkedBullet]
+
+    expect(extractWikiLinks(idLinkedBullet.content)).toHaveLength(1)
+    expect(resolveWikiLink(all, 'rem:doc1|Old Title')?.id).toBe('doc1')
+    expect(resolveRemByTitle(all, 'mi')?.id).toBe('doc1')
+    expect(findBacklinks(all, renamedDoc).map((r) => r.id)).toEqual(['b1', 'b2'])
+
+    const remById = new Map(all.map((r) => [r.id, r]))
+    expect(
+      resolveWikiLinksToPlainMarkdown(idLinkedBullet.content, remById),
+    ).toBe('See [[Myocardial Infarction|MI]] for details')
   })
 })

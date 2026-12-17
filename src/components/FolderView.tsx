@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -9,12 +10,14 @@ import {
   Folder,
   FolderPlus,
   GraduationCap,
+  LayoutTemplate,
   Link2,
   MoreHorizontal,
   Palette,
   PauseCircle,
   Pin,
   PlayCircle,
+  Plus,
   Share2,
   SlidersHorizontal,
 } from 'lucide-react'
@@ -82,6 +85,7 @@ interface FolderViewProps {
   onStartTeachBack?: (scope: TeachBackScope) => void
   onOpenExam: () => void
   onOpenRemSettings?: (remId: string) => void
+  onOpenTemplateModal?: (folderId: string) => void
 }
 
 function FolderTitleInput({
@@ -123,6 +127,7 @@ export const FolderView = memo(function FolderView({
   onStartTeachBack,
   onOpenExam,
   onOpenRemSettings,
+  onOpenTemplateModal,
 }: FolderViewProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
@@ -134,11 +139,13 @@ export const FolderView = memo(function FolderView({
     remId: string
     anchorEl: HTMLElement
   } | null>(null)
+  const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const mainRef = useRef<HTMLElement>(null)
+  const newBtnRef = useRef<HTMLDivElement>(null)
   const moreBtnRef = useRef<HTMLDivElement>(null)
   const appearanceBtnRef = useRef<HTMLButtonElement>(null)
 
@@ -153,6 +160,41 @@ export const FolderView = memo(function FolderView({
     const timer = window.setTimeout(() => setToast(null), 3000)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  const { floatingRef: newMenuRef, style: newMenuStyle } = useFloatingPosition({
+    open: newMenuOpen,
+    anchorRef: newBtnRef,
+    preferredPlacement: 'bottom',
+    align: 'end',
+    offset: 8,
+    margin: 10,
+    fallbackWidth: 210,
+    fallbackHeight: 150,
+  })
+
+  useEffect(() => {
+    if (!newMenuOpen) return
+    function handleDown(e: MouseEvent) {
+      const target = e.target as Node
+      if (
+        !newMenuRef.current?.contains(target) &&
+        !newBtnRef.current?.contains(target)
+      ) {
+        setNewMenuOpen(false)
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setNewMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleDown)
+    window.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleDown)
+      window.removeEventListener('keydown', handleKey)
+    }
+  }, [newMenuOpen, newMenuRef])
 
   const { floatingRef: moreMenuRef, style: moreMenuStyle } =
     useFloatingPosition({
@@ -496,70 +538,105 @@ export const FolderView = memo(function FolderView({
               onOpenExam={onOpenExam}
             />
 
-            {aiConfigured && onStartTeachBack && (
+            <div ref={newBtnRef} className="inline-flex">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                data-testid="folder-teach-back-btn"
-                title="Practice explaining concepts from this folder with Feynman Teach-Back"
-                onClick={() =>
-                  onStartTeachBack({ kind: 'folder', remId: folder.id })
-                }
-                className="h-9 w-9 px-0 sm:w-auto sm:h-8 sm:px-2.5 gap-1.5"
+                data-testid="folder-new-menu-btn"
+                aria-label="Create inside folder"
+                aria-haspopup="menu"
+                aria-expanded={newMenuOpen}
+                onClick={() => {
+                  setMoreMenuOpen(false)
+                  setMoreMenuPage('root')
+                  setNewMenuOpen((prev) => !prev)
+                }}
+                className="h-9 sm:h-8 px-2.5 gap-1.5"
               >
-                <GraduationCap className="size-4 sm:size-3.5 text-primary" />
-                <span className="hidden sm:inline">Teach-Back</span>
+                <Plus className="size-3.5" />
+                <span>New</span>
+                <ChevronDown className="size-3 opacity-70" />
               </Button>
+            </div>
+
+            {newMenuOpen && (
+              <FloatingPortal>
+                <div
+                  ref={newMenuRef}
+                  role="menu"
+                  data-testid="folder-new-menu"
+                  style={newMenuStyle}
+                  className="w-52 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl z-40 space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="folder-new-doc-item"
+                    onClick={() => {
+                      setNewMenuOpen(false)
+                      void handleCreateDocument()
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                  >
+                    <FilePlus className="size-3.5 text-muted-foreground shrink-0" />
+                    <span>New Document</span>
+                  </button>
+
+                  {onOpenTemplateModal && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="folder-new-template-item"
+                      onClick={() => {
+                        setNewMenuOpen(false)
+                        onOpenTemplateModal(folder.id)
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                    >
+                      <LayoutTemplate className="size-3.5 text-primary shrink-0" />
+                      <span>New from Template&hellip;</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="folder-new-folder-item"
+                    onClick={() => {
+                      setNewMenuOpen(false)
+                      setCreatingSubfolder(true)
+                      setSubfolderTitle('')
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                  >
+                    <FolderPlus className="size-3.5 text-muted-foreground shrink-0" />
+                    <span>New Folder</span>
+                  </button>
+                </div>
+              </FloatingPortal>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 w-9 px-0 sm:w-auto sm:h-8 sm:px-2.5 gap-1.5"
-              aria-label="New Document"
-              onClick={() => void handleCreateDocument()}
-            >
-              <FilePlus className="size-4 sm:size-3.5" />
-              <span className="hidden sm:inline">New Document</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 w-9 px-0 sm:w-auto sm:h-8 sm:px-2.5 gap-1.5"
-              aria-label="New Folder"
-              onClick={() => {
-                setCreatingSubfolder(true)
-                setSubfolderTitle('')
-              }}
-            >
-              <FolderPlus className="size-4 sm:size-3.5" />
-              <span className="hidden sm:inline">New Folder</span>
-            </Button>
-
-            {onOpenRemSettings && (
+            <div ref={moreBtnRef} className="inline-flex">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                data-testid="folder-settings-btn"
-                aria-label="Folder settings"
-                title="Folder settings"
-                onClick={() => onOpenRemSettings(folder.id)}
-                className="h-9 w-9 px-0 sm:w-auto sm:h-8 sm:px-2.5 gap-1.5"
+                variant={moreMenuOpen ? 'secondary' : 'ghost'}
+                size="icon"
+                className="size-9 sm:size-8 text-muted-foreground hover:text-foreground"
+                data-testid="folder-more-menu-btn"
+                aria-label="More folder options"
+                aria-haspopup="menu"
+                aria-expanded={moreMenuOpen}
+                title="More folder options"
+                onClick={() => {
+                  setNewMenuOpen(false)
+                  setMoreMenuPage('root')
+                  setMoreMenuOpen((prev) => !prev)
+                }}
               >
-                <SlidersHorizontal className="size-4 sm:size-3.5" />
-                <span className="hidden sm:inline">Settings</span>
-                {folderSelfOverrideCount > 0 && (
-                  <span className="hidden sm:inline rounded-full bg-primary/15 text-primary px-1.5 py-0 text-[10px] font-semibold tabular-nums">
-                    {folderSelfOverrideCount}
-                  </span>
-                )}
+                <MoreHorizontal className="size-4" />
               </Button>
-            )}
+            </div>
 
             {!folderDisabledState.isDisabled &&
               (totalCards === 0 ? (
@@ -612,26 +689,6 @@ export const FolderView = memo(function FolderView({
                 />
               ))}
 
-            <div ref={moreBtnRef} className="inline-flex">
-              <Button
-                type="button"
-                variant={moreMenuOpen ? 'secondary' : 'ghost'}
-                size="icon"
-                className="size-8 text-muted-foreground hover:text-foreground"
-                data-testid="folder-more-menu-btn"
-                aria-label="More folder options"
-                aria-haspopup="menu"
-                aria-expanded={moreMenuOpen}
-                title="More folder options"
-                onClick={() => {
-                  setMoreMenuPage('root')
-                  setMoreMenuOpen((prev) => !prev)
-                }}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </div>
-
             {moreMenuOpen && (
               <FloatingPortal>
                 <div
@@ -643,6 +700,34 @@ export const FolderView = memo(function FolderView({
                 >
                   {moreMenuPage === 'root' && (
                     <>
+                      {aiConfigured && onStartTeachBack && (
+                        <>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="folder-menu-teach-back"
+                            onClick={() => {
+                              setMoreMenuOpen(false)
+                              setMoreMenuPage('root')
+                              onStartTeachBack({
+                                kind: 'folder',
+                                remId: folder.id,
+                              })
+                            }}
+                            className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                          >
+                            <GraduationCap className="size-3.5 mt-0.5 text-primary shrink-0" />
+                            <div className="min-w-0">
+                              <div className="font-medium">Feynman Teach-Back</div>
+                              <div className="text-[11px] text-muted-foreground">
+                                Practice explaining this folder
+                              </div>
+                            </div>
+                          </button>
+                          <div className="my-1 border-t border-border/60" />
+                        </>
+                      )}
+
                       <button
                         type="button"
                         role="menuitem"

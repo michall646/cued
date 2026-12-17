@@ -8,9 +8,11 @@ import {
   Coffee,
   Compass,
   FastForward,
+  Flag,
   GraduationCap,
   Hash,
   Layers,
+  LayoutTemplate,
   Moon,
   Palette,
   Plus,
@@ -54,6 +56,8 @@ interface CommandPaletteProps {
   onOpenSettings?: () => void
   onOpenSyncSettings?: () => void
   onStudyTag?: (tag: string) => void
+  onStudyCustomCards?: (cardIds: string[], label: string) => void
+  onNewDocFromTemplate?: () => void
   onStartTeachBack?: () => void
   language?: SupportedLocale
   onReplayTour?: () => void
@@ -87,6 +91,8 @@ function CommandPaletteDialog({
   onOpenSettings,
   onOpenSyncSettings,
   onStudyTag,
+  onStudyCustomCards,
+  onNewDocFromTemplate,
   onStartTeachBack,
   language = 'en',
   onReplayTour,
@@ -200,6 +206,20 @@ function CommandPaletteDialog({
         icon: <Plus className="size-4 text-muted-foreground" />,
         onSelect: () => void handleNewDocument(),
       },
+      ...(onNewDocFromTemplate
+        ? [
+            {
+              id: 'new-doc-template',
+              label: 'New Document from Template',
+              keywords: 'template blueprint create document note',
+              icon: <LayoutTemplate className="size-4 text-primary" />,
+              onSelect: () => {
+                onOpenChange(false)
+                onNewDocFromTemplate()
+              },
+            },
+          ]
+        : []),
     ]
 
     if (onOpenFlashcards) {
@@ -237,6 +257,23 @@ function CommandPaletteDialog({
           onOpenChange(false)
         },
       })
+    }
+    if (onStudyCustomCards) {
+      const flaggedIds = allCards
+        .filter((c) => c.deletedAt === null && !c.suspended && c.flagged)
+        .map((c) => c.id)
+      if (flaggedIds.length > 0) {
+        actions.push({
+          id: 'study-flagged-cards',
+          label: `Study Flagged Cards (${flaggedIds.length})`,
+          keywords: 'flagged edit later bookmark study review cards',
+          icon: <Flag className="size-4 text-amber-500" />,
+          onSelect: () => {
+            onStudyCustomCards(flaggedIds, 'Flagged Cards')
+            onOpenChange(false)
+          },
+        })
+      }
     }
     if (onStartTeachBack) {
       actions.push({
@@ -420,7 +457,10 @@ function CommandPaletteDialog({
     onReplayTour,
     onSelectRem,
     onStartTeachBack,
+    onStudyCustomCards,
+    onNewDocFromTemplate,
     onToggleTheme,
+    allCards,
     pomodoro,
   ])
 
@@ -478,7 +518,8 @@ function CommandPaletteDialog({
         }
         return (
           doc.content.toLowerCase().includes(q) ||
-          doc.tags.some((t) => t.toLowerCase().includes(q))
+          doc.tags.some((t) => t.toLowerCase().includes(q)) ||
+          (doc.aliases ?? []).some((a) => a.toLowerCase().includes(q))
         )
       })
       .slice(0, 30)
@@ -493,7 +534,8 @@ function CommandPaletteDialog({
       }
       return (
         bullet.content.toLowerCase().includes(q) ||
-        bullet.tags.some((t) => t.toLowerCase().includes(q))
+        bullet.tags.some((t) => t.toLowerCase().includes(q)) ||
+        (bullet.aliases ?? []).some((a) => a.toLowerCase().includes(q))
       )
     })
 

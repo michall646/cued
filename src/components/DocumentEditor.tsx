@@ -10,16 +10,20 @@ import {
   type SetStateAction,
 } from 'react'
 import {
+  ArrowLeftRight,
   BookOpen,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Columns2,
   Copy,
   Download,
   GraduationCap,
   Hash,
+  LayoutTemplate,
   Link2,
+  ListTree,
   MessageSquare,
   MoreHorizontal,
   Palette,
@@ -37,12 +41,15 @@ import {
   type AiCardScopeOption,
 } from '@/components/AiCardPreviewModal'
 import { CardConfigPopover } from '@/components/CardConfigPopover'
+import { DocumentOutline } from '@/components/DocumentOutline'
 import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
+import { FormattedText, type WikiLinkOpenRef } from '@/components/FormattedText'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
 import { RemIcon } from '@/components/RemIcon'
 import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
+import { TemplatePickerModal } from '@/components/TemplatePickerModal'
 import { TutorDrawer, type TutorScopeOption } from '@/components/TutorDrawer'
 import { ImageOcclusionModal } from '@/components/editor/ImageOcclusionModal'
 import { NotionDocumentEditor } from '@/components/editor/NotionDocumentEditor'
@@ -52,9 +59,13 @@ import { db } from '@/db/database'
 import {
   createRem,
   insertGeneratedCardRems,
+  insertTemplateAtRem,
   openOrCreateDocumentByTitle,
+  setRemCollapsed,
   setRemDeckDisabled,
+  setRemIsTemplate,
   toggleRemPinned,
+  updateRemAliases,
   updateRemAppearance,
   type GeneratedCardInsertSpec,
 } from '@/db/remRepository'
@@ -83,7 +94,8 @@ import {
 } from '@/lib/exportWorkspace'
 import { formatHashRoute } from '@/lib/hashRoute'
 import { t } from '@/lib/i18n'
-import { findBacklinks } from '@/lib/referenceParser'
+import type { OutlineHeadingItem } from '@/lib/documentOutline'
+import { findBacklinks, resolveWikiLink } from '@/lib/referenceParser'
 import { getRemColorConfig } from '@/lib/remAppearance'
 import {
   buildRemByIdMap,
@@ -135,6 +147,12 @@ interface DocumentEditorProps {
   onOpenExam: () => void
   onSelectTag?: (tag: string) => void
   onOpenRemSettings?: (remId: string) => void
+  onOpenInSplit?: (remId: string) => void
+  isSplitActive?: boolean
+  isSecondaryPane?: boolean
+  onCloseSplit?: () => void
+  onSwapSplit?: () => void
+  onFocusPane?: () => void
 }
 
 const DEFAULT_ASK_AI_SCOPE: {
@@ -207,6 +225,12 @@ export const DocumentEditor = memo(function DocumentEditor({
   onOpenExam,
   onSelectTag,
   onOpenRemSettings,
+  onOpenInSplit,
+  isSplitActive = false,
+  isSecondaryPane = false,
+  onCloseSplit,
+  onSwapSplit,
+  onFocusPane,
 }: DocumentEditorProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
@@ -307,9 +331,57 @@ export const DocumentEditor = memo(function DocumentEditor({
     imageSrc: string
     imageAlt?: string
   } | null>(null)
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
-  const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
+  const [moreMenuState, setMoreMenuState] = useState<{
+    remId: string | null
+    page: 'root' | 'share' | 'export'
+  }>({ remId: null, page: 'root' })
+  const moreMenuOpen = moreMenuState.remId === activeRemId
+  const moreMenuPage = moreMenuOpen ? moreMenuState.page : 'root'
+  const setMoreMenuOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setMoreMenuState((prev) => {
+        const wasOpen = prev.remId === activeRemId
+        const shouldOpen = typeof next === 'function' ? next(wasOpen) : next
+        return {
+          remId: shouldOpen ? activeRemId : null,
+          page: shouldOpen ? prev.page : 'root',
+        }
+      })
+    },
+    [activeRemId],
+  )
+  const setMoreMenuPage = useCallback(
+    (page: 'root' | 'share' | 'export') => {
+      setMoreMenuState((prev) => ({ ...prev, page }))
+    },
+    [],
+  )
+  const [aiMenuRemId, setAiMenuRemId] = useState<string | null>(null)
+  const aiMenuOpen = aiMenuRemId === activeRemId
+  const setAiMenuOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setAiMenuRemId((prev) => {
+        const wasOpen = prev === activeRemId
+        const shouldOpen = typeof next === 'function' ? next(wasOpen) : next
+        return shouldOpen ? activeRemId : null
+      })
+    },
+    [activeRemId],
+  )
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [outlineOpen, setOutlineOpen] = useState(() => {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        window.localStorage.getItem('opencard-doc-outline-open') === 'true'
+      )
+    } catch {
+      return false
+    }
+  })
+  const [templatePickerTarget, setTemplatePickerTarget] = useState<{
+    afterRemId: string | null
+  } | null>(null)
   const [findState, setFindState] = useState<{
     open: boolean
     remId: string | null
@@ -319,6 +391,7 @@ export const DocumentEditor = memo(function DocumentEditor({
   const findInputRef = useRef<HTMLInputElement>(null)
   const editorAreaRef = useRef<HTMLDivElement>(null)
   const headerActionsRef = useRef<HTMLDivElement>(null)
+  const aiMenuBtnRef = useRef<HTMLDivElement>(null)
   const moreBtnRef = useRef<HTMLDivElement>(null)
   const appearanceBtnRef = useRef<HTMLButtonElement>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -341,6 +414,17 @@ export const DocumentEditor = memo(function DocumentEditor({
       fallbackHeight: 260,
     })
 
+  const { floatingRef: aiMenuRef, style: aiMenuStyle } = useFloatingPosition({
+    open: aiMenuOpen,
+    anchorRef: aiMenuBtnRef,
+    preferredPlacement: 'bottom',
+    align: 'end',
+    offset: 8,
+    margin: 10,
+    fallbackWidth: 248,
+    fallbackHeight: 200,
+  })
+
   const { floatingRef: moreMenuRef, style: moreMenuStyle } =
     useFloatingPosition({
       open: moreMenuOpen,
@@ -354,7 +438,7 @@ export const DocumentEditor = memo(function DocumentEditor({
     })
 
   useEffect(() => {
-    if (!portalPickerOpen && !moreMenuOpen) return
+    if (!portalPickerOpen && !moreMenuOpen && !aiMenuOpen) return
     function handleDown(e: PointerEvent) {
       const target = e.target as Node
       if (
@@ -363,6 +447,13 @@ export const DocumentEditor = memo(function DocumentEditor({
         !headerActionsRef.current?.contains(target)
       ) {
         setPortalPickerOpen(false)
+      }
+      if (
+        aiMenuOpen &&
+        !aiMenuRef.current?.contains(target) &&
+        !aiMenuBtnRef.current?.contains(target)
+      ) {
+        setAiMenuOpen(false)
       }
       if (
         moreMenuOpen &&
@@ -376,6 +467,7 @@ export const DocumentEditor = memo(function DocumentEditor({
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setPortalPickerOpen(false)
+        setAiMenuOpen(false)
         setMoreMenuOpen(false)
         setMoreMenuPage('root')
       }
@@ -386,7 +478,7 @@ export const DocumentEditor = memo(function DocumentEditor({
       document.removeEventListener('pointerdown', handleDown)
       window.removeEventListener('keydown', handleKey)
     }
-  }, [portalPickerOpen, moreMenuOpen, portalMenuRef, moreMenuRef])
+  }, [portalPickerOpen, moreMenuOpen, aiMenuOpen, portalMenuRef, aiMenuRef, moreMenuRef, setAiMenuOpen, setMoreMenuOpen, setMoreMenuPage])
 
   useEffect(() => {
     const refresh = () => setNow(Date.now())
@@ -436,11 +528,47 @@ export const DocumentEditor = memo(function DocumentEditor({
     activeRemRef.current = activeRem
   }, [activeRem])
 
+  const [aliasBarOpen, setAliasBarOpen] = useState(false)
+  const [aliasDraft, setAliasDraft] = useState('')
+  const [expandedBacklinks, setExpandedBacklinks] = useState<Set<string>>(
+    () => new Set(),
+  )
+
   const handleOpenReferenceCb = useCallback(
-    (title: string) => {
+    (ref: WikiLinkOpenRef) => {
       void (async () => {
-        const id = await openOrCreateDocumentByTitle(title)
-        onSelectRem(id)
+        if (typeof ref === 'string') {
+          const resolved = resolveWikiLink(allRemsRef.current, ref)
+          if (resolved) {
+            onSelectRem(resolved.id)
+            return
+          }
+          const id = await openOrCreateDocumentByTitle(ref)
+          onSelectRem(id)
+          return
+        }
+        if (ref.targetId) {
+          const existing = allRemsRef.current.find(
+            (r) =>
+              r.id === ref.targetId &&
+              r.deletedAt === null &&
+              r.type !== 'portal',
+          )
+          if (existing) {
+            onSelectRem(existing.id)
+            return
+          }
+        }
+        const fallbackTitle = ref.title.trim()
+        if (fallbackTitle) {
+          const resolved = resolveWikiLink(allRemsRef.current, fallbackTitle)
+          if (resolved) {
+            onSelectRem(resolved.id)
+            return
+          }
+          const id = await openOrCreateDocumentByTitle(fallbackTitle)
+          onSelectRem(id)
+        }
       })()
     },
     [onSelectRem],
@@ -453,8 +581,10 @@ export const DocumentEditor = memo(function DocumentEditor({
   }, [])
 
   const handleOpenPortalPicker = useCallback(() => {
+    setAiMenuOpen(false)
+    setMoreMenuOpen(false)
     setPortalPickerOpen(true)
-  }, [])
+  }, [setAiMenuOpen, setMoreMenuOpen])
 
   const handleOpenOcclusionEditor = useCallback(
     (remId: string, imageSrc: string, imageAlt?: string) => {
@@ -875,6 +1005,56 @@ export const DocumentEditor = memo(function DocumentEditor({
     [activeRem, allRems, settings, aiConfig],
   )
 
+  const handleToggleOutline = useCallback(() => {
+    setOutlineOpen((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(
+          'opencard-doc-outline-open',
+          next ? 'true' : 'false',
+        )
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }, [])
+
+  const handleJumpToHeading = useCallback(
+    async (item: OutlineHeadingItem) => {
+      const collapsedAncestors = item.ancestorIds.filter((id) => {
+        const rem = remById.get(id)
+        return rem?.collapsed
+      })
+      if (collapsedAncestors.length > 0) {
+        await Promise.all(
+          collapsedAncestors.map((id) => setRemCollapsed(id, false)),
+        )
+      }
+      window.requestAnimationFrame(() => {
+        window.setTimeout(() => {
+          const el = editorAreaRef.current?.querySelector<HTMLElement>(
+            `[data-rem-id="${item.remId}"]`,
+          )
+          if (!el) return
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          el.classList.add('ring-2', 'ring-primary/60', 'rounded')
+          window.setTimeout(() => {
+            el.classList.remove('ring-2', 'ring-primary/60', 'rounded')
+          }, 1200)
+        }, collapsedAncestors.length > 0 ? 60 : 0)
+      })
+    },
+    [remById],
+  )
+
+  const secondaryDocOptions = useMemo(() => {
+    if (!isSecondaryPane) return []
+    return allRems
+      .filter((r) => r.deletedAt === null && r.type === 'document')
+      .sort((a, b) => a.content.localeCompare(b.content))
+  }, [isSecondaryPane, allRems])
+
   if (!activeRem) {
     return (
       <div className="flex-1 flex items-center justify-center p-8 text-center text-muted-foreground">
@@ -903,8 +1083,6 @@ export const DocumentEditor = memo(function DocumentEditor({
     setPortalPickerOpen(false)
     setPortalSearch('')
   }
-
-  const handleOpenReference = handleOpenReferenceCb
 
   async function handleInsertGeneratedCards(cards: GeneratedCardInsertSpec[]) {
     if (!activeRem || !cardGenRequest) return
@@ -1019,9 +1197,62 @@ export const DocumentEditor = memo(function DocumentEditor({
     <div
       data-editor-density={resolvedDensity}
       style={editorRootStyle}
+      onMouseDown={() => onFocusPane?.()}
       className={cn('flex-1 flex min-h-0 overflow-hidden', densityClass)}
     >
       <div className="relative flex-1 min-w-0 flex flex-col min-h-0">
+        {isSecondaryPane && (
+          <div
+            data-testid="secondary-split-header"
+            className="flex items-center justify-between gap-2 border-b bg-muted/30 px-3 py-1.5 text-xs shrink-0"
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Columns2 className="size-3.5 text-primary shrink-0" />
+              <select
+                aria-label="Secondary pane document"
+                value={activeRem.id}
+                onChange={(e) => onSelectRem(e.target.value)}
+                className="h-7 max-w-64 truncate rounded border bg-background px-2 text-xs outline-none focus:ring-1 focus:ring-ring"
+              >
+                {secondaryDocOptions.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    {doc.content || 'Untitled Document'}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {onSwapSplit && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-testid="split-swap-btn"
+                  onClick={onSwapSplit}
+                  title="Swap panes"
+                  className="h-7 px-2 text-xs gap-1"
+                >
+                  <ArrowLeftRight className="size-3.5" />
+                  <span>Swap</span>
+                </Button>
+              )}
+              {onCloseSplit && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  data-testid="split-close-btn"
+                  aria-label="Close split pane"
+                  title="Close split pane"
+                  onClick={onCloseSplit}
+                  className="size-7"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         <div
           ref={editorAreaRef}
           data-mobile-scroll-container=""
@@ -1047,6 +1278,7 @@ export const DocumentEditor = memo(function DocumentEditor({
                 }
               }}
               placeholder="Find in note..."
+              aria-label="Find in note"
               className="min-w-0 flex-1 sm:flex-initial sm:w-44 bg-transparent text-base sm:text-xs outline-none placeholder:text-muted-foreground"
             />
             <span className="text-[11px] text-muted-foreground tabular-nums px-1 shrink-0">
@@ -1086,246 +1318,368 @@ export const DocumentEditor = memo(function DocumentEditor({
           className="w-full mx-auto space-y-3 sm:space-y-5"
           style={{ maxWidth: 'var(--editor-max-width, 48rem)' }}
         >
-          {breadcrumbs.length > 1 && (
-            <nav
-              aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
-            >
-              {breadcrumbs.slice(0, -1).map((crumb, index) => (
-                <span key={crumb.id} className="flex items-center gap-1 min-w-0">
-                  {index > 0 && <span>/</span>}
-                  <button
-                    type="button"
-                    onClick={() => onSelectRem(crumb.id)}
-                    className="inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+          <div className="pb-3.5 border-b border-border/60 sm:pb-0 sm:border-b-0">
+            {(breadcrumbs.length > 1 || upcomingExams.length > 0) && (
+              <div
+                className={cn(
+                  'flex items-center justify-between gap-2 mb-1 sm:mb-1.5',
+                  breadcrumbs.length <= 1 && 'sm:hidden',
+                )}
+              >
+                {breadcrumbs.length > 1 ? (
+                  <nav
+                    aria-label="Breadcrumb"
+                    className="flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground -ml-1.5 min-w-0"
                   >
-                    {(crumb.type === 'folder' || crumb.type === 'document') && (
-                      <RemIcon rem={crumb} className="size-3.5 shrink-0" />
+                    {breadcrumbs.slice(0, -1).map((crumb, index) => (
+                      <span
+                        key={crumb.id}
+                        className="flex items-center gap-0.5 min-w-0"
+                      >
+                        {index > 0 && <span className="px-0.5">/</span>}
+                        <button
+                          type="button"
+                          onClick={() => onSelectRem(crumb.id)}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 sm:py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                        >
+                          {(crumb.type === 'folder' ||
+                            crumb.type === 'document') && (
+                            <RemIcon
+                              rem={crumb}
+                              className="size-3.5 shrink-0"
+                            />
+                          )}
+                          <span className="max-w-[160px] sm:max-w-none truncate">
+                            {crumb.content || 'Untitled'}
+                          </span>
+                        </button>
+                      </span>
+                    ))}
+                  </nav>
+                ) : (
+                  <div />
+                )}
+
+                {upcomingExams.length > 0 && (
+                  <div className="sm:hidden shrink-0">
+                    <ExamIndicator
+                      exams={upcomingExams}
+                      onStudyExamPlan={onStudyExamPlan}
+                      onOpenExam={onOpenExam}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div
+                data-mobile-hero-title=""
+                className="flex items-start gap-2.5 flex-1 min-w-0 mobile-hero-title"
+              >
+                {activeRem.type === 'document' && (
+                  <button
+                    ref={appearanceBtnRef}
+                    type="button"
+                    data-testid="doc-appearance-trigger"
+                    title="Change icon & color"
+                    aria-label="Change document icon and color"
+                    onClick={(e) => {
+                      const el = e.currentTarget
+                      setAppearancePicker((cur) =>
+                        cur?.remId === activeRem.id
+                          ? null
+                          : { remId: activeRem.id, anchorEl: el },
+                      )
+                    }}
+                    className={cn(
+                      'size-9 sm:size-10 mt-0.5 sm:mt-0 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
+                      getRemColorConfig(activeRem.iconColor)?.badgeBgClass ??
+                        'border-transparent hover:border-border hover:bg-accent',
                     )}
-                    <span className="max-w-[140px] sm:max-w-none truncate">
-                      {crumb.content || 'Untitled'}
-                    </span>
+                  >
+                    <RemIcon rem={activeRem} className="size-5 sm:size-6" />
                   </button>
-                </span>
-              ))}
-            </nav>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3 pb-3 border-b border-border/50 sm:pb-0 sm:border-b-0">
-            <div
-              data-mobile-hero-title=""
-              className="flex items-start gap-2 sm:gap-2.5 flex-1 min-w-0 mobile-hero-title"
-            >
-              {activeRem.type === 'document' && (
-                <button
-                  ref={appearanceBtnRef}
-                  type="button"
-                  data-testid="doc-appearance-trigger"
-                  title="Change icon & color"
-                  aria-label="Change document icon and color"
-                  onClick={(e) => {
-                    const el = e.currentTarget
-                    setAppearancePicker((cur) =>
-                      cur?.remId === activeRem.id
-                        ? null
-                        : { remId: activeRem.id, anchorEl: el },
-                    )
-                  }}
-                  className={cn(
-                    'size-8 sm:size-10 mt-0.5 sm:mt-0 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
-                    getRemColorConfig(activeRem.iconColor)?.badgeBgClass ??
-                      'border-transparent hover:border-border hover:bg-accent',
-                  )}
-                >
-                  <RemIcon rem={activeRem} className="size-4 sm:size-6" />
-                </button>
-              )}
-              <DocumentTitleInput
-                key={activeRem.id}
-                remId={activeRem.id}
-                content={activeRem.content}
-              />
-            </div>
-            <div
-              ref={headerActionsRef}
-              className="flex flex-wrap items-center justify-between sm:justify-end gap-1 w-full sm:w-auto shrink-0 relative"
-            >
-              <div className="flex items-center gap-0.5 sm:gap-1 order-last sm:order-first ml-auto sm:ml-0">
-                <ExamIndicator
-                  exams={upcomingExams}
-                  onStudyExamPlan={onStudyExamPlan}
-                  onOpenExam={onOpenExam}
+                )}
+                <DocumentTitleInput
+                  key={activeRem.id}
+                  remId={activeRem.id}
+                  content={activeRem.content}
                 />
+              </div>
+              <div
+                ref={headerActionsRef}
+                className="flex items-center justify-between sm:justify-end gap-2 sm:gap-1 w-full sm:w-auto shrink-0 relative"
+              >
+                <div className="flex items-center gap-1.5 sm:gap-1 order-last sm:order-first ml-auto sm:ml-0 shrink-0">
+                  <div className="hidden sm:inline-flex">
+                    <ExamIndicator
+                      exams={upcomingExams}
+                      onStudyExamPlan={onStudyExamPlan}
+                      onOpenExam={onOpenExam}
+                    />
+                  </div>
 
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8"
-                  aria-label="Find in note"
-                  title="Find in note (Ctrl+F)"
-                  onClick={() => {
-                    setFindState({ open: true, remId: activeRem.id })
-                    window.setTimeout(() => {
-                      findInputRef.current?.focus()
-                      findInputRef.current?.select()
-                    }, 0)
-                  }}
-                >
-                  <Search className="size-3.5" />
-                </Button>
-
-                {aiConfigured && (
-                  <>
-                    <Button
-                      type="button"
-                      variant={askAiOpen ? 'secondary' : 'ghost'}
-                      size="icon"
-                      className="size-8"
-                      data-testid="doc-ask-ai-btn"
-                      aria-label="Ask AI"
-                      aria-pressed={askAiOpen}
-                      title={
-                        askAiOpen
-                          ? 'Hide Ask AI sidebar'
-                          : 'Open Ask AI sidebar alongside your notes'
-                      }
-                      onClick={() => {
-                        if (askAiOpen) {
-                          setAskAiOpen(false)
-                          return
+                  <Button
+                    type="button"
+                    variant={isFindOpen ? 'secondary' : 'ghost'}
+                    size="icon"
+                    data-testid="doc-find-toggle"
+                    aria-pressed={isFindOpen}
+                    aria-label="Find in note"
+                    title="Find in note (Ctrl+F)"
+                    onClick={() => {
+                      setFindState((prev) => {
+                        const opening =
+                          !prev.open || prev.remId !== activeRem.id
+                        if (opening) {
+                          window.setTimeout(() => {
+                            findInputRef.current?.focus()
+                            findInputRef.current?.select()
+                          }, 0)
                         }
-                        setAskAiDocState((prev) => ({
-                          remId: activeRemId,
-                          messages:
-                            prev.remId === activeRemId ? prev.messages : [],
-                          scope: { mode: 'document', blockIds: [] },
-                        }))
-                        setAskAiOpen(true)
-                      }}
-                    >
-                      <MessageSquare className="size-3.5 text-primary" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-8"
-                      data-testid="doc-generate-cards-btn"
-                      aria-label="Generate AI flashcards"
-                      title="Generate flashcards from this document with AI"
-                      onClick={() =>
-                        setCardGenRequest({
-                          mode: 'document',
-                          blockIds: [],
-                          targetRemId: null,
-                          scope: 'document',
-                        })
-                      }
-                    >
-                      <Sparkles className="size-3.5 text-primary" />
-                    </Button>
-                    {onStartTeachBack && (
+                        return { open: opening, remId: activeRem.id }
+                      })
+                    }}
+                    className="size-9 sm:size-8 rounded-lg sm:rounded-md border border-border/75 bg-card/60 shadow-2xs text-foreground/80 hover:text-foreground sm:border-transparent sm:bg-transparent sm:shadow-none sm:[&_svg]:size-3.5"
+                  >
+                    <Search className="size-4" />
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant={outlineOpen ? 'secondary' : 'ghost'}
+                    size="icon"
+                    data-testid="doc-outline-toggle"
+                    aria-pressed={outlineOpen}
+                    aria-label="Document outline"
+                    title="Toggle document outline"
+                    onClick={handleToggleOutline}
+                    className="size-9 sm:size-8 rounded-lg sm:rounded-md border border-border/75 bg-card/60 shadow-2xs text-foreground/80 hover:text-foreground sm:border-transparent sm:bg-transparent sm:shadow-none sm:[&_svg]:size-3.5"
+                  >
+                    <ListTree className="size-4" />
+                  </Button>
+
+                  {aiConfigured && (
+                    <div ref={aiMenuBtnRef} className="inline-flex">
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        className="size-8"
-                        data-testid="doc-teach-back-btn"
-                        aria-label="Feynman Teach-Back"
-                        title="Practice explaining this document with Feynman Teach-Back"
-                        onClick={() =>
-                          onStartTeachBack({
-                            kind: 'document',
-                            remId: activeRem.id,
-                          })
+                        size="sm"
+                        data-testid="doc-ai-menu-btn"
+                        aria-label="AI tools"
+                        aria-haspopup="menu"
+                        aria-expanded={aiMenuOpen}
+                        title="AI tools"
+                        onClick={() => {
+                          setMoreMenuOpen(false)
+                          setMoreMenuPage('root')
+                          setPortalPickerOpen(false)
+                          setAiMenuOpen((prev) => !prev)
+                        }}
+                        className={cn(
+                          'size-9 px-0 rounded-lg border shadow-2xs transition-colors sm:h-8 sm:w-auto sm:px-2.5 sm:rounded-md gap-1.5 text-xs font-medium',
+                          askAiOpen || aiMenuOpen
+                            ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
+                            : 'border-border/75 bg-card/60 text-primary hover:bg-accent sm:border-transparent sm:bg-transparent sm:shadow-none',
+                        )}
+                      >
+                        <Sparkles className="size-4 sm:size-3.5" />
+                        <span className="hidden sm:inline">AI</span>
+                        <ChevronDown className="hidden sm:inline size-3 opacity-70" />
+                      </Button>
+                    </div>
+                  )}
+
+                  <div ref={moreBtnRef} className="inline-flex">
+                    <Button
+                      type="button"
+                      variant={moreMenuOpen ? 'secondary' : 'ghost'}
+                      size="icon"
+                      className={cn(
+                        'size-9 sm:size-8 rounded-lg sm:rounded-md border transition-colors',
+                        moreMenuOpen
+                          ? 'border-border bg-secondary text-foreground shadow-2xs sm:border-transparent sm:shadow-none'
+                          : 'border-border/75 bg-card/60 text-muted-foreground hover:text-foreground shadow-2xs sm:border-transparent sm:bg-transparent sm:shadow-none',
+                      )}
+                      data-testid="doc-more-menu-btn"
+                      aria-label="More note options"
+                      aria-haspopup="menu"
+                      aria-expanded={moreMenuOpen}
+                      title="More note options"
+                      onClick={() => {
+                        setAiMenuOpen(false)
+                        setPortalPickerOpen(false)
+                        setMoreMenuPage('root')
+                        setMoreMenuOpen((prev) => !prev)
+                      }}
+                    >
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {!deckDisabledState.isDisabled && (
+                  <div
+                    data-onboarding="study-action"
+                    className="flex-1 min-w-0 sm:flex-none inline-flex order-first sm:order-last"
+                  >
+                    {totalCards === 0 ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        className="w-full sm:w-auto h-9 sm:h-8 rounded-lg sm:rounded-md gap-1.5 text-muted-foreground"
+                        title={
+                          docSuspendedCount > 0
+                            ? `0 active cards (${docSuspendedCount} suspended)`
+                            : 'Add flashcards with ::, >>, <>, :::, or {{cloze}}'
                         }
                       >
-                        <GraduationCap className="size-3.5 text-primary" />
+                        <BookOpen className="size-3.5" />
+                        <span className="tabular-nums">0 cards</span>
                       </Button>
+                    ) : (
+                      <StudySplitButton
+                        dueCount={dueCount}
+                        totalCards={totalCards}
+                        onStudy={(cram, order) =>
+                          onStudyScope(activeRem.id, cram, order)
+                        }
+                        label={t(settings.language, 'editor.study')}
+                        practiceLabel={
+                          deferralReason === 'exam_scheduled'
+                            ? 'Scheduled'
+                            : deferralReason === 'daily_limit'
+                              ? 'Daily limit'
+                              : 'Practice'
+                        }
+                        practiceCountLabel={
+                          deferralReason === 'exam_scheduled'
+                            ? `${deferredByExamCount} queued`
+                            : deferralReason === 'daily_limit'
+                              ? `${deferredByDailyLimitCount} left`
+                              : undefined
+                        }
+                        size="sm"
+                        showCounts
+                        icon="book"
+                        className="w-full sm:w-auto"
+                        title={
+                          dueCount > 0
+                            ? `${dueCount} due out of ${totalCards} active flashcards in this note`
+                            : deferralReason === 'exam_scheduled'
+                              ? `${deferredByExamCount} ${deferredByExamCount === 1 ? 'card' : 'cards'} scheduled for later exam prep days — click to practice ahead`
+                              : deferralReason === 'daily_limit'
+                                ? `Daily study limit reached (${deferredByDailyLimitCount} remaining) — click to practice ahead`
+                                : `All ${totalCards} cards caught up — click to practice ahead`
+                        }
+                      />
                     )}
-                  </>
+                  </div>
                 )}
 
-                <div ref={moreBtnRef} className="inline-flex">
-                  <Button
-                    type="button"
-                    variant={moreMenuOpen ? 'secondary' : 'ghost'}
-                    size="icon"
-                    className="size-8 text-muted-foreground hover:text-foreground"
-                    data-testid="doc-more-menu-btn"
-                    aria-label="More note options"
-                    aria-haspopup="menu"
-                    aria-expanded={moreMenuOpen}
-                    title="More note options"
-                    onClick={() => {
-                      setPortalPickerOpen(false)
-                      setMoreMenuPage('root')
-                      setMoreMenuOpen((prev) => !prev)
-                    }}
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {!deckDisabledState.isDisabled && (
-                <div
-                  data-onboarding="study-action"
-                  className="inline-flex order-first sm:order-last"
-                >
-                  {totalCards === 0 ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled
-                      className="h-8 gap-1.5 text-muted-foreground"
-                      title={
-                        docSuspendedCount > 0
-                          ? `0 active cards (${docSuspendedCount} suspended)`
-                          : 'Add flashcards with ::, >>, <>, :::, or {{cloze}}'
-                      }
+                {aiMenuOpen && aiConfigured && (
+                  <FloatingPortal>
+                    <div
+                      ref={aiMenuRef}
+                      role="menu"
+                      data-testid="doc-ai-menu"
+                      style={aiMenuStyle}
+                      className="w-[min(16rem,calc(100vw-20px))] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-xl z-40 space-y-0.5"
                     >
-                      <BookOpen className="size-3.5" />
-                      <span className="tabular-nums">0 cards</span>
-                    </Button>
-                  ) : (
-                    <StudySplitButton
-                      dueCount={dueCount}
-                      totalCards={totalCards}
-                      onStudy={(cram, order) =>
-                        onStudyScope(activeRem.id, cram, order)
-                      }
-                      label={t(settings.language, 'editor.study')}
-                      practiceLabel={
-                        deferralReason === 'exam_scheduled'
-                          ? 'Scheduled'
-                          : deferralReason === 'daily_limit'
-                            ? 'Daily limit'
-                            : 'Practice'
-                      }
-                      practiceCountLabel={
-                        deferralReason === 'exam_scheduled'
-                          ? `${deferredByExamCount} queued`
-                          : deferralReason === 'daily_limit'
-                            ? `${deferredByDailyLimitCount} left`
-                            : undefined
-                      }
-                      size="sm"
-                      showCounts
-                      icon="book"
-                      title={
-                        dueCount > 0
-                          ? `${dueCount} due out of ${totalCards} active flashcards in this note`
-                          : deferralReason === 'exam_scheduled'
-                            ? `${deferredByExamCount} ${deferredByExamCount === 1 ? 'card' : 'cards'} scheduled for later exam prep days — click to practice ahead`
-                            : deferralReason === 'daily_limit'
-                              ? `Daily study limit reached (${deferredByDailyLimitCount} remaining) — click to practice ahead`
-                              : `All ${totalCards} cards caught up — click to practice ahead`
-                      }
-                    />
-                  )}
-                </div>
-              )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="doc-ai-menu-ask"
+                        onClick={() => {
+                          setAiMenuOpen(false)
+                          if (askAiOpen) {
+                            setAskAiOpen(false)
+                            return
+                          }
+                          setAskAiDocState((prev) => ({
+                            remId: activeRemId,
+                            messages:
+                              prev.remId === activeRemId ? prev.messages : [],
+                            scope: { mode: 'document', blockIds: [] },
+                          }))
+                          setAskAiOpen(true)
+                        }}
+                        className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs hover:bg-accent cursor-pointer"
+                      >
+                        <MessageSquare className="size-4 mt-0.5 text-primary shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 font-medium text-foreground">
+                            <span>Ask AI</span>
+                            {askAiOpen && (
+                              <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+                                Open
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {askAiOpen
+                              ? 'Tap to hide AI sidebar'
+                              : 'Chat alongside your notes'}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="doc-ai-menu-generate"
+                        onClick={() => {
+                          setAiMenuOpen(false)
+                          setCardGenRequest({
+                            mode: 'document',
+                            blockIds: [],
+                            targetRemId: null,
+                            scope: 'document',
+                          })
+                        }}
+                        className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs hover:bg-accent cursor-pointer"
+                      >
+                        <Sparkles className="size-4 mt-0.5 text-primary shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium text-foreground">
+                            Generate flashcards
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            Create cards from this note
+                          </div>
+                        </div>
+                      </button>
+
+                      {onStartTeachBack && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="doc-ai-menu-teach-back"
+                          onClick={() => {
+                            setAiMenuOpen(false)
+                            onStartTeachBack({
+                              kind: 'document',
+                              remId: activeRem.id,
+                            })
+                          }}
+                          className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs hover:bg-accent cursor-pointer"
+                        >
+                          <GraduationCap className="size-4 mt-0.5 text-primary shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium text-foreground">
+                              Feynman Teach-Back
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Practice explaining this note
+                            </div>
+                          </div>
+                        </button>
+                      )}
+                    </div>
+                  </FloatingPortal>
+                )}
               {portalPickerOpen && (
                 <FloatingPortal>
                   <div
@@ -1395,6 +1749,63 @@ export const DocumentEditor = memo(function DocumentEditor({
                                 {activeRem.isPinned
                                   ? 'Unpin from sidebar'
                                   : 'Pin to sidebar'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setAliasBarOpen((prev) => !prev)
+                                setMoreMenuOpen(false)
+                                setMoreMenuPage('root')
+                              }}
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                            >
+                              <Hash className="size-3.5 text-muted-foreground shrink-0" />
+                              <span>
+                                {(activeRem.aliases?.length ?? 0) > 0 || aliasBarOpen
+                                  ? 'Edit aliases'
+                                  : 'Add aliases'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setMoreMenuOpen(false)
+                                setMoreMenuPage('root')
+                                setTemplatePickerTarget({ afterRemId: null })
+                              }}
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                            >
+                              <LayoutTemplate className="size-3.5 text-muted-foreground shrink-0" />
+                              <span>Insert template</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              data-testid="doc-menu-save-template"
+                              onClick={() => {
+                                const next = !activeRem.isTemplate
+                                void setRemIsTemplate(activeRem.id, next)
+                                setMoreMenuOpen(false)
+                                setMoreMenuPage('root')
+                                setAiToast(
+                                  next
+                                    ? 'Saved note as reusable template'
+                                    : 'Removed from templates',
+                                )
+                              }}
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                            >
+                              <LayoutTemplate className="size-3.5 text-muted-foreground shrink-0" />
+                              <span>
+                                {activeRem.isTemplate
+                                  ? 'Remove from templates'
+                                  : 'Save as template'}
                               </span>
                             </button>
 
@@ -1833,8 +2244,76 @@ export const DocumentEditor = memo(function DocumentEditor({
                   </div>
                 </FloatingPortal>
               )}
+              </div>
             </div>
           </div>
+
+          {activeRem.type === 'document' && activeRem.isTemplate && (
+            <div className="flex items-center gap-1.5">
+              <span
+                data-testid="doc-template-badge"
+                className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+              >
+                <LayoutTemplate className="size-3" />
+                <span>Template</span>
+              </span>
+            </div>
+          )}
+
+          {activeRem.type === 'document' &&
+            ((activeRem.aliases?.length ?? 0) > 0 || aliasBarOpen) && (
+              <div
+                data-testid="doc-aliases-bar"
+                className="flex flex-wrap items-center gap-1.5 pt-1"
+              >
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  Aliases:
+                </span>
+                {(activeRem.aliases ?? []).map((alias) => (
+                  <span
+                    key={alias}
+                    className="inline-flex items-center gap-1 rounded-md border bg-muted/60 px-2 py-0.5 text-xs text-foreground"
+                  >
+                    <span>{alias}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove alias ${alias}`}
+                      onClick={() =>
+                        void updateRemAliases(
+                          activeRem.id,
+                          (activeRem.aliases ?? []).filter((a) => a !== alias),
+                        )
+                      }
+                      className="text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const trimmed = aliasDraft.trim()
+                    if (!trimmed) return
+                    void updateRemAliases(activeRem.id, [
+                      ...(activeRem.aliases ?? []),
+                      trimmed,
+                    ])
+                    setAliasDraft('')
+                  }}
+                  className="inline-flex items-center gap-1"
+                >
+                  <input
+                    type="text"
+                    value={aliasDraft}
+                    onChange={(e) => setAliasDraft(e.target.value)}
+                    placeholder="+ Add alias..."
+                    aria-label="Add alias"
+                    className="h-6 w-28 rounded-md border border-dashed bg-transparent px-2 text-xs outline-none focus:border-ring"
+                  />
+                </form>
+              </div>
+            )}
 
           {activeRem.type === 'document' &&
             onOpenRemSettings &&
@@ -1891,6 +2370,18 @@ export const DocumentEditor = memo(function DocumentEditor({
             </div>
           )}
 
+          {outlineOpen && (
+            <div className={isSplitActive ? 'block' : 'lg:hidden'}>
+              <DocumentOutline
+                allRems={allRems}
+                rootRemId={activeRem.id}
+                variant="inline"
+                onJumpToHeading={(item) => void handleJumpToHeading(item)}
+                onClose={handleToggleOutline}
+              />
+            </div>
+          )}
+
           <div data-onboarding="editor-surface">
             <NotionDocumentEditor
               key={activeRem.id}
@@ -1901,7 +2392,11 @@ export const DocumentEditor = memo(function DocumentEditor({
               insertToolbarMode={effectiveDocEditor.settings.insertToolbarMode}
               toolbarPortalTarget={toolbarHostEl}
               onZoomRem={onSelectRem}
-              onOpenReference={handleOpenReference}
+              onOpenReference={handleOpenReferenceCb}
+              onOpenInSplit={onOpenInSplit}
+              onOpenTemplatePicker={(afterRemId) =>
+                setTemplatePickerTarget({ afterRemId })
+              }
               onOpenCardConfig={handleOpenCardConfig}
               onOpenPortalPicker={handleOpenPortalPicker}
               onOpenOcclusionEditor={handleOpenOcclusionEditor}
@@ -1926,20 +2421,72 @@ export const DocumentEditor = memo(function DocumentEditor({
                     .slice(0, -1)
                     .map((t) => t.content || 'Untitled')
                     .join(' / ')
+                  const childBullets = getActiveChildren(allRems, refRem.id).filter(
+                    (c) => c.type === 'bullet' && c.content.trim().length > 0,
+                  )
+                  const isExpanded = expandedBacklinks.has(refRem.id)
                   return (
-                    <button
+                    <div
                       key={refRem.id}
-                      type="button"
-                      onClick={() => onSelectRem(refRem.id)}
-                      className="w-full rounded-lg border bg-card/50 px-3 py-2 text-left hover:bg-accent/60 transition-colors cursor-pointer space-y-0.5"
+                      className="rounded-lg border bg-card/50 px-3 py-2 space-y-1.5"
                     >
-                      {parentLabel && (
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {parentLabel}
-                        </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectRem(refRem.id)}
+                          className="min-w-0 flex-1 text-left hover:underline cursor-pointer space-y-0.5"
+                        >
+                          {parentLabel && (
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {parentLabel}
+                            </div>
+                          )}
+                          <div className="text-sm truncate">
+                            <FormattedText
+                              text={refRem.content}
+                              interactive={false}
+                              compact
+                              remById={remById}
+                            />
+                          </div>
+                        </button>
+                        {childBullets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedBacklinks((prev) => {
+                                const next = new Set(prev)
+                                if (next.has(refRem.id)) next.delete(refRem.id)
+                                else next.add(refRem.id)
+                                return next
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground shrink-0 cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="size-3" />
+                            ) : (
+                              <ChevronRight className="size-3" />
+                            )}
+                            <span>{childBullets.length}</span>
+                          </button>
+                        )}
+                      </div>
+                      {isExpanded && childBullets.length > 0 && (
+                        <ul className="space-y-1 border-l border-border/70 pl-2.5 text-xs text-muted-foreground">
+                          {childBullets.slice(0, 6).map((c) => (
+                            <li key={c.id} className="truncate">
+                              <FormattedText
+                                text={c.content}
+                                interactive={false}
+                                compact
+                                remById={remById}
+                              />
+                            </li>
+                          ))}
+                        </ul>
                       )}
-                      <div className="text-sm truncate">{refRem.content}</div>
-                    </button>
+                    </div>
                   )
                 })}
               </div>
@@ -1953,10 +2500,29 @@ export const DocumentEditor = memo(function DocumentEditor({
         />
       </div>
 
+      {outlineOpen && !isSplitActive && (
+        <div className="hidden lg:flex min-h-0">
+          <DocumentOutline
+            allRems={allRems}
+            rootRemId={activeRem.id}
+            variant="rail"
+            onJumpToHeading={(item) => void handleJumpToHeading(item)}
+            onClose={handleToggleOutline}
+          />
+        </div>
+      )}
+
       {configPopover && configRem && (
         <CardConfigPopover
           rem={configRem}
           cards={cardsByRem.get(configRem.id) ?? []}
+          hasChildBullets={allRems.some(
+            (r) =>
+              r.deletedAt === null &&
+              r.parentId === configRem.id &&
+              r.type === 'bullet' &&
+              r.content.trim().length > 0,
+          )}
           leechThreshold={effectiveDocScheduler.settings.leechThreshold}
           anchorRect={configPopover.rect}
           onClose={() => setConfigPopover(null)}
@@ -2044,6 +2610,20 @@ export const DocumentEditor = memo(function DocumentEditor({
           onClose={() => setShareModalOpen(false)}
         />
       )}
+
+      <TemplatePickerModal
+        open={Boolean(templatePickerTarget)}
+        mode="insert"
+        allRems={allRems}
+        onClose={() => setTemplatePickerTarget(null)}
+        onSelectTemplate={(tpl) => {
+          void insertTemplateAtRem(
+            activeRem.id,
+            templatePickerTarget?.afterRemId ?? null,
+            tpl.items,
+          )
+        }}
+      />
     </div>
   )
 })

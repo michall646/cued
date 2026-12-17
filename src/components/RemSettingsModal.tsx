@@ -21,6 +21,7 @@ import {
 } from '@/components/settings/SettingsPrimitives'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { setRemDeckDisabled, updateRemSettings } from '@/db/remRepository'
 import { isAiConfigured } from '@/lib/ai/config'
 import type { AiCardGenStyle } from '@/lib/ai/prompts'
@@ -504,66 +505,59 @@ function RemSettingsModalBody({
 
         {/* Tabs */}
         <div className="border-b px-4 sm:px-5 py-2 bg-card/30 shrink-0">
-          <div
-            role="tablist"
-            aria-label="Folder and deck settings sections"
-            className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
-          >
-            {(
-              [
-                {
-                  id: 'scheduling',
-                  label: 'Scheduling',
-                  icon: <Brain className="size-3.5 shrink-0" />,
-                  count: counts.scheduler,
-                },
-                {
-                  id: 'ai',
-                  label: 'AI',
-                  icon: <Sparkles className="size-3.5 shrink-0" />,
-                  count: counts.ai,
-                },
-                {
-                  id: 'study_editor',
-                  label: 'Study & Editor',
-                  icon: <Type className="size-3.5 shrink-0" />,
-                  count: studyEditorOverrideCount,
-                },
-              ] as const
-            ).map((item) => {
-              const active = tab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(item.id)}
-                  className={cn(
-                    'inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer min-w-0',
-                    active
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                  )}
-                >
-                  {item.icon}
-                  <span className="truncate">{item.label}</span>
-                  {item.count > 0 && (
-                    <span
-                      className={cn(
-                        'rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums shrink-0',
-                        active
-                          ? 'bg-primary-foreground/20 text-primary-foreground'
-                          : 'bg-primary/15 text-primary',
-                      )}
-                    >
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList
+              aria-label="Folder and deck settings sections"
+              className="grid grid-cols-3"
+            >
+              {(
+                [
+                  {
+                    id: 'scheduling',
+                    label: 'Scheduling',
+                    icon: <Brain className="size-3.5 shrink-0" />,
+                    count: counts.scheduler,
+                  },
+                  {
+                    id: 'ai',
+                    label: 'AI',
+                    icon: <Sparkles className="size-3.5 shrink-0" />,
+                    count: counts.ai,
+                  },
+                  {
+                    id: 'study_editor',
+                    label: 'Study & Editor',
+                    icon: <Type className="size-3.5 shrink-0" />,
+                    count: studyEditorOverrideCount,
+                  },
+                ] as const
+              ).map((item) => {
+                const active = tab === item.id
+                return (
+                  <TabsTrigger
+                    key={item.id}
+                    value={item.id}
+                    className="px-2 min-w-0"
+                  >
+                    {item.icon}
+                    <span className="truncate">{item.label}</span>
+                    {item.count > 0 && (
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-0 text-[10px] font-semibold tabular-nums shrink-0',
+                          active
+                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            : 'bg-primary/15 text-primary',
+                        )}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </Tabs>
         </div>
 
         {/* Body */}

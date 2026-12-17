@@ -1,6 +1,7 @@
 import { isHighlightColor } from '@/lib/highlights'
 import { findNextClozeMatch, findNextMathMatch } from '@/lib/math'
 import { isSafeImageUrl, parseImageAltAndWidth } from '@/lib/media'
+import { parseWikiLinkTarget } from '@/lib/referenceParser'
 import type { HighlightColor } from '@/types/domain'
 
 export type BulletBlock =
@@ -27,7 +28,14 @@ export type InlineNode =
       rawStart?: number
       rawEnd?: number
     }
-  | { type: 'wikilink'; title: string; rawStart?: number; rawEnd?: number }
+  | {
+      type: 'wikilink'
+      targetId?: string | null
+      title: string
+      alias?: string | null
+      rawStart?: number
+      rawEnd?: number
+    }
   | { type: 'tag'; name: string; rawStart?: number; rawEnd?: number }
   | { type: 'link'; label: string; url: string; rawStart?: number; rawEnd?: number }
   | { type: 'highlight'; color: HighlightColor; children: InlineNode[]; rawStart?: number; rawEnd?: number }
@@ -231,12 +239,15 @@ function findNextInlineMatch(
   const wikiMatch = wikiRe.exec(text)
   if (wikiMatch) {
     const innerStart = baseOffset + wikiMatch.index + 2
+    const parsed = parseWikiLinkTarget(wikiMatch[1])
     consider({
       start: wikiMatch.index,
       end: wikiMatch.index + wikiMatch[0].length,
       node: {
         type: 'wikilink',
-        title: wikiMatch[1].trim(),
+        targetId: parsed.targetId,
+        title: parsed.title,
+        alias: parsed.alias,
         rawStart: innerStart,
         rawEnd: innerStart + wikiMatch[1].length,
       },

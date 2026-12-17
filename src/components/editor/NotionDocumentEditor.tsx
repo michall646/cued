@@ -11,6 +11,7 @@ import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { FileText, Hash, X } from 'lucide-react'
 import { FloatingPortal } from '@/components/FloatingPortal'
+import type { WikiLinkOpenRef } from '@/components/FormattedText'
 import { BlockActionsMenu } from '@/components/editor/BlockActionsMenu'
 import { EditorHostProvider } from '@/components/editor/EditorHostContext'
 import type {
@@ -87,7 +88,9 @@ interface NotionDocumentEditorProps {
   insertToolbarMode?: InsertToolbarMode
   toolbarPortalTarget?: HTMLElement | null
   onZoomRem: (id: string) => void
-  onOpenReference: (title: string) => void
+  onOpenReference: (ref: WikiLinkOpenRef) => void
+  onOpenInSplit?: (remId: string) => void
+  onOpenTemplatePicker?: (afterRemId: string | null) => void
   onOpenCardConfig: (remId: string, anchorRect: DOMRect) => void
   onOpenPortalPicker: () => void
   onOpenOcclusionEditor?: (remId: string, imageSrc: string, imageAlt?: string) => void
@@ -163,6 +166,8 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
   toolbarPortalTarget,
   onZoomRem,
   onOpenReference,
+  onOpenInSplit,
+  onOpenTemplatePicker,
   onOpenCardConfig,
   onOpenPortalPicker,
   onOpenOcclusionEditor,
@@ -791,16 +796,31 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
   const wikiCandidates = useMemo(() => {
     if (!popup || popup.kind !== 'wiki') return []
     const q = popup.query.trim().toLowerCase()
-    return allRems
-      .filter(
-        (r) =>
-          r.deletedAt === null &&
-          r.id !== popup.remId &&
-          (r.type === 'document' || r.type === 'bullet') &&
-          r.content.trim().length > 0 &&
-          (!q || r.content.toLowerCase().includes(q)),
-      )
-      .slice(0, 7)
+    const results: Array<{ rem: Rem; matchedAlias: string | null }> = []
+    for (const r of allRems) {
+      if (
+        r.deletedAt !== null ||
+        r.id === popup.remId ||
+        (r.type !== 'document' && r.type !== 'bullet') ||
+        r.content.trim().length === 0
+      ) {
+        continue
+      }
+      if (!q) {
+        results.push({ rem: r, matchedAlias: null })
+      } else if (r.content.toLowerCase().includes(q)) {
+        results.push({ rem: r, matchedAlias: null })
+      } else {
+        const aliasMatch = (r.aliases ?? []).find((a) =>
+          a.toLowerCase().includes(q),
+        )
+        if (aliasMatch) {
+          results.push({ rem: r, matchedAlias: aliasMatch })
+        }
+      }
+      if (results.length >= 7) break
+    }
+    return results
   }, [popup, allRems])
 
   const slashCandidates = useMemo(() => {
@@ -809,13 +829,20 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
   }, [popup, aiConfigured])
 
   const executeWikiPick = useCallback(
-    (title: string) => {
+    (spec: { targetId: string; title: string; alias?: string | null }) => {
       if (!editor || !popup || popup.kind !== 'wiki') return
       editor
         .chain()
         .focus()
         .deleteRange({ from: popup.from, to: popup.to })
-        .insertContent({ type: 'wikiLink', attrs: { title } })
+        .insertContent({
+          type: 'wikiLink',
+          attrs: {
+            targetId: spec.targetId,
+            title: spec.title,
+            alias: spec.alias ?? null,
+          },
+        })
         .run()
       setPopup(null)
     },
@@ -920,6 +947,15 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
 
       if (commandId === 'embed') {
         onOpenPortalPicker()
+        return
+      }
+
+      if (commandId === 'template') {
+        const capturedRemId = targetRemId
+        void (async () => {
+          await flushPendingSync()
+          onOpenTemplatePicker?.(capturedRemId)
+        })()
         return
       }
 
@@ -1062,7 +1098,13 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
         editor.chain().focus().insertContent(todayIsoDate()).run()
       }
     },
-    [editor, onOpenPortalPicker, flushPendingSync, onOpenAiCardGenerator],
+    [
+      editor,
+      onOpenPortalPicker,
+      onOpenTemplatePicker,
+      flushPendingSync,
+      onOpenAiCardGenerator,
+    ],
   )
 
   const executeSlashPick = useCallback(
@@ -1109,7 +1151,13 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
         e.preventDefault()
         if (popup.kind === 'wiki') {
           const chosen = wikiCandidates[popupIndex] ?? wikiCandidates[0]
-          if (chosen) executeWikiPick(chosen.content.trim())
+          if (chosen) {
+            executeWikiPick({
+              targetId: chosen.rem.id,
+              title: chosen.rem.content.trim(),
+              alias: chosen.matchedAlias,
+            })
+          }
         } else {
           const chosen = slashCandidates[popupIndex] ?? slashCandidates[0]
           if (chosen) executeSlashPick(chosen)
@@ -1135,15 +1183,26 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
 
   const onOpenCardConfigRef = useRef(onOpenCardConfig)
   const onOpenReferenceRef = useRef(onOpenReference)
+  const onOpenInSplitRef = useRef(onOpenInSplit)
+  const onOpenTemplatePickerRef = useRef(onOpenTemplatePicker)
   const onZoomRemRef = useRef(onZoomRem)
   const onOpenOcclusionEditorRef = useRef(onOpenOcclusionEditor)
 
   useEffect(() => {
     onOpenCardConfigRef.current = onOpenCardConfig
     onOpenReferenceRef.current = onOpenReference
+    onOpenInSplitRef.current = onOpenInSplit
+    onOpenTemplatePickerRef.current = onOpenTemplatePicker
     onZoomRemRef.current = onZoomRem
     onOpenOcclusionEditorRef.current = onOpenOcclusionEditor
-  }, [onOpenCardConfig, onOpenReference, onZoomRem, onOpenOcclusionEditor])
+  }, [
+    onOpenCardConfig,
+    onOpenReference,
+    onOpenInSplit,
+    onOpenTemplatePicker,
+    onZoomRem,
+    onOpenOcclusionEditor,
+  ])
 
   const openBlockMenuRemId = blockMenuState?.remId ?? null
 
@@ -1160,7 +1219,13 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
       },
       onOpenCardConfig: (remId, anchorRect) =>
         onOpenCardConfigRef.current(remId, anchorRect),
-      onOpenReference: (title) => onOpenReferenceRef.current(title),
+      onOpenReference: (ref) => onOpenReferenceRef.current(ref),
+      onOpenInSplit: onOpenInSplit
+        ? (remId) => onOpenInSplitRef.current?.(remId)
+        : undefined,
+      onOpenTemplatePicker: onOpenTemplatePicker
+        ? (afterRemId) => onOpenTemplatePickerRef.current?.(afterRemId)
+        : undefined,
       onZoomRem: (remId) => onZoomRemRef.current(remId),
       onOpenBlockMenu: (remId, anchorRect) =>
         setBlockMenuState((cur) =>
@@ -1180,7 +1245,14 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
       onOpenOcclusionEditor: (remId, imageSrc, imageAlt) =>
         onOpenOcclusionEditorRef.current?.(remId, imageSrc, imageAlt),
     }),
-    [draggingRemId, bulletDots, openBlockMenuRemId, editor],
+    [
+      draggingRemId,
+      bulletDots,
+      openBlockMenuRemId,
+      editor,
+      onOpenInSplit,
+      onOpenTemplatePicker,
+    ],
   )
 
   const nonEmptyChildBulletCountByParent = useMemo(() => {
@@ -1477,9 +1549,15 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
           </div>
           {wikiCandidates.map((cand, idx) => (
             <button
-              key={cand.id}
+              key={cand.rem.id}
               type="button"
-              onClick={() => executeWikiPick(cand.content.trim())}
+              onClick={() =>
+                executeWikiPick({
+                  targetId: cand.rem.id,
+                  title: cand.rem.content.trim(),
+                  alias: cand.matchedAlias,
+                })
+              }
               className={cn(
                 'flex w-full items-center gap-2 rounded-md px-2 py-2 sm:py-1.5 text-left text-xs transition-colors cursor-pointer',
                 idx === popupIndex
@@ -1487,12 +1565,19 @@ export const NotionDocumentEditor = memo(function NotionDocumentEditor({
                   : 'hover:bg-accent/60',
               )}
             >
-              {cand.type === 'document' ? (
+              {cand.rem.type === 'document' ? (
                 <FileText className="size-3.5 text-muted-foreground shrink-0" />
               ) : (
                 <Hash className="size-3.5 text-muted-foreground shrink-0" />
               )}
-              <span className="truncate">{cand.content}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{cand.rem.content}</div>
+                {cand.matchedAlias && (
+                  <div className="text-[10px] text-muted-foreground truncate">
+                    Alias: {cand.matchedAlias}
+                  </div>
+                )}
+              </div>
             </button>
           ))}
         </EditorAnchoredPopup>

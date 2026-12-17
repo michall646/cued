@@ -106,26 +106,53 @@ export function buildSortedActiveChildrenMap(
   return map
 }
 
+export interface CollectSubtreeOptions {
+  includeStudyPortals?: boolean
+}
+
 export function collectSubtreeIds(
   allRems: Rem[],
   rootId: string,
   childrenByParent?: Map<string | null, Rem[]>,
+  options?: CollectSubtreeOptions,
 ): string[] {
   const map = childrenByParent ?? buildActiveChildrenMap(allRems)
+  const includeStudyPortals = Boolean(options?.includeStudyPortals)
   const result: string[] = [rootId]
   const queue: string[] = [rootId]
   const seen = new Set<string>([rootId])
+  const hiddenChildrenByParent = new Map<string, Set<string>>()
   let head = 0
 
   while (head < queue.length) {
     const currentId = queue[head++]!
     const children = map.get(currentId)
     if (!children) continue
+    const hiddenSet = hiddenChildrenByParent.get(currentId)
     for (const rem of children) {
-      if (seen.has(rem.id)) continue
-      seen.add(rem.id)
-      result.push(rem.id)
-      queue.push(rem.id)
+      if (hiddenSet?.has(rem.id)) continue
+      if (!seen.has(rem.id)) {
+        seen.add(rem.id)
+        result.push(rem.id)
+        queue.push(rem.id)
+      }
+      if (
+        includeStudyPortals &&
+        rem.type === 'portal' &&
+        rem.portalTargetId &&
+        rem.portalIncludeInStudy &&
+        !seen.has(rem.portalTargetId)
+      ) {
+        seen.add(rem.portalTargetId)
+        result.push(rem.portalTargetId)
+        queue.push(rem.portalTargetId)
+        if (rem.portalHiddenChildIds?.length) {
+          hiddenChildrenByParent.set(
+            rem.portalTargetId,
+            new Set(rem.portalHiddenChildIds),
+          )
+        }
+      }
     }
   }
   return result
