@@ -22,6 +22,7 @@ import { NotionDocumentEditor } from '@/components/editor/NotionDocumentEditor'
 import { createInitialCardSchedule } from '@/lib/fsrsEngine'
 import { createDefaultTable } from '@/lib/tableData'
 import {
+  buildTipTapDocFromRems,
   flattenTipTapDocToRems,
   remContentToTipTapDoc,
   tipTapDocToRemContent,
@@ -1591,5 +1592,173 @@ describe('NotionDocumentEditor unload flush and quota handling', () => {
     container.remove()
   })
 })
+
+describe('NotionDocumentEditor 4-state TODO experience', () => {
+  it('cycles checkbox status on click, picks status on right-click, and updates parent progress pill', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    const rems: Rem[] = [
+      makeRem({ id: 'doc1', parentId: null, type: 'document', content: 'Doc' }),
+      makeRem({ id: 'parent', orderKey: 'a0', content: '- [ ] Study exam' }),
+      makeRem({
+        id: 'c1',
+        parentId: 'parent',
+        orderKey: 'a0',
+        content: '- [x] Read slides',
+      }),
+      makeRem({
+        id: 'c2',
+        parentId: 'parent',
+        orderKey: 'a1',
+        content: '- [ ] Do quiz',
+      }),
+      makeRem({
+        id: 'c3',
+        parentId: 'parent',
+        orderKey: 'a2',
+        content: '- [-] Skipped extra',
+      }),
+    ]
+
+    await act(async () => {
+      root.render(
+        <NotionDocumentEditor
+          rootRemId="doc1"
+          allRems={rems}
+          cardsByRem={new Map()}
+          onZoomRem={vi.fn()}
+          onOpenReference={vi.fn()}
+          onOpenCardConfig={vi.fn()}
+          onOpenPortalPicker={vi.fn()}
+        />,
+      )
+    })
+
+    const checkboxFor = (remId: string) =>
+      container.querySelector(
+        `[data-rem-id="${remId}"] > .rem-row-wrap .rem-todo-checkbox-slot button[role="checkbox"]`,
+      ) as HTMLButtonElement | null
+    const progressFor = (remId: string) =>
+      container.querySelector(
+        `[data-rem-id="${remId}"] > .rem-row-wrap [data-todo-progress]`,
+      )
+
+    // Parent shows 1/2 (c3 cancelled is excluded)
+    expect(progressFor('parent')?.getAttribute('data-todo-progress')).toBe('1/2')
+    expect(checkboxFor('parent')?.getAttribute('data-todo-status')).toBe('todo')
+
+    // Click cycles parent todo -> in_progress -> done -> todo
+    await act(async () => {
+      checkboxFor('parent')?.click()
+    })
+    expect(checkboxFor('parent')?.getAttribute('data-todo-status')).toBe(
+      'in_progress',
+    )
+    expect(checkboxFor('parent')?.getAttribute('aria-checked')).toBe('mixed')
+
+    await act(async () => {
+      checkboxFor('parent')?.click()
+    })
+    expect(checkboxFor('parent')?.getAttribute('data-todo-status')).toBe('done')
+    expect(checkboxFor('parent')?.getAttribute('aria-checked')).toBe('true')
+
+    await act(async () => {
+      checkboxFor('parent')?.click()
+    })
+    expect(checkboxFor('parent')?.getAttribute('data-todo-status')).toBe('todo')
+
+    // Cycle child c2: todo -> in_progress -> done (parent updates to 2/2)
+    await act(async () => {
+      checkboxFor('c2')?.click()
+    })
+    expect(checkboxFor('c2')?.getAttribute('data-todo-status')).toBe(
+      'in_progress',
+    )
+    expect(progressFor('parent')?.getAttribute('data-todo-progress')).toBe('1/2')
+
+    await act(async () => {
+      checkboxFor('c2')?.click()
+    })
+    expect(checkboxFor('c2')?.getAttribute('data-todo-status')).toBe('done')
+    expect(progressFor('parent')?.getAttribute('data-todo-progress')).toBe('2/2')
+
+    // Right-click parent opens picker and selects cancelled
+    await act(async () => {
+      checkboxFor('parent')?.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      )
+    })
+    const cancelOption = document.body.querySelector(
+      '[data-todo-status-picker] [data-todo-status-option="cancelled"]',
+    ) as HTMLButtonElement | null
+    expect(cancelOption).not.toBeNull()
+
+    await act(async () => {
+      cancelOption?.click()
+    })
+    expect(checkboxFor('parent')?.getAttribute('data-todo-status')).toBe(
+      'cancelled',
+    )
+    expect(document.body.querySelector('[data-todo-status-picker]')).toBeNull()
+
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  it('supports shorthand input rules for [], [/], and [-]', () => {
+    const typeChar = (ed: Editor, ch: string) => {
+      const { from, to } = ed.state.selection
+      let handled = false
+      ed.view.someProp('handleTextInput', (fn) => {
+        if (fn(ed.view, from, to, ch, () => ed.state.tr)) {
+          handled = true
+          return true
+        }
+        return false
+      })
+      if (!handled) {
+        ed.view.dispatch(ed.state.tr.insertText(ch, from, to))
+      }
+    }
+
+    const cases: Array<[string, string, string]> = [
+      ['[/] ', 'in_progress', '- [/] '],
+      ['[] ', 'todo', '- [ ] '],
+      ['[-] ', 'cancelled', '- [-] '],
+      ['[x] ', 'done', '- [x] '],
+      ['- [/] ', 'in_progress', '- [/] '],
+    ]
+
+    for (const [text, expectedStatus, expectedMarkdown] of cases) {
+      const ed = new Editor({
+        extensions: createNotionExtensions(),
+        content: buildTipTapDocFromRems(
+          [
+            makeRem({ id: 'doc1', parentId: null, type: 'document', content: 'Doc' }),
+            makeRem({ id: 'b1', orderKey: 'a0', content: '' }),
+          ],
+          'doc1',
+        ),
+      })
+      ed.commands.setTextSelection(2)
+      for (const ch of text) {
+        typeChar(ed, ch)
+      }
+      const body = ed.state.doc.firstChild?.firstChild
+      expect(body?.type.name).toBe('bulletTodo')
+      expect(body?.attrs.status).toBe(expectedStatus)
+      expect(
+        flattenTipTapDocToRems(ed.getJSON(), 'doc1').find((r) => r.id === 'b1')
+          ?.content,
+      ).toBe(expectedMarkdown)
+      ed.destroy()
+    }
+  })
+})
+
 
 

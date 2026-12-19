@@ -6,6 +6,7 @@ export interface ParsedOutlineLine {
   table?: RemTableData
 }
 
+const TODO_PREFIX_REGEX = /^[-*+]\s+\[[ xX/-]\]\s*/
 const BULLET_PREFIX_REGEX = /^(?:[-*•+]|\d+[.)])\s+/
 
 /**
@@ -36,7 +37,13 @@ export function parseOutlinePaste(rawText: string): ParsedOutlineLine[] {
       }
     }
 
-    const stripped = rawLine.slice(pos).replace(BULLET_PREFIX_REGEX, '').trim()
+    const trimmedStart = rawLine.slice(pos)
+    let stripped: string
+    if (TODO_PREFIX_REGEX.test(trimmedStart)) {
+      stripped = trimmedStart.replace(/^[*+]\s+\[/, '- [').trim()
+    } else {
+      stripped = trimmedStart.replace(BULLET_PREFIX_REGEX, '').trim()
+    }
     if (!stripped) continue
 
     nonEmpty.push({ indentCols, content: stripped })

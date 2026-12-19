@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { extractDocumentOutline } from '@/lib/documentOutline'
+import {
+  extractDocumentOutline,
+  extractDocumentTodos,
+} from '@/lib/documentOutline'
 import type { Rem } from '@/types/domain'
 
 function makeRem(
@@ -64,5 +67,66 @@ describe('extractDocumentOutline', () => {
         ancestorIds: ['b1', 'b2', 'b3'],
       },
     ])
+  })
+})
+
+describe('extractDocumentTodos', () => {
+  it('extracts 4-state todos in DFS order with clean text, counts, and ancestorIds', () => {
+    const doc = makeRem('doc1', null, 'a0', 'Study Plan', { type: 'document' })
+    const h1 = makeRem('h1', 'doc1', 'a0', '# Week 1', { collapsed: true })
+    const t1 = makeRem('t1', 'h1', 'a0', '- [/] Read **chapter 3**')
+    const t2 = makeRem('t2', 't1', 'a0', '- [x] Review [[rem:x1|Notes|Cards]]')
+    const t3 = makeRem('t3', 'h1', 'a1', '- [ ] Practice {{c1::quiz::mock}}')
+    const t4 = makeRem('t4', 'doc1', 'a1', '- [-] Optional reading')
+    const portal = makeRem('p1', 'doc1', 'a2', '- [ ] Portal todo', {
+      type: 'portal',
+      portalTargetId: 'other',
+    })
+    const deleted = makeRem('d1', 'doc1', 'a3', '- [ ] Deleted', {
+      deletedAt: 1,
+    })
+
+    const summary = extractDocumentTodos(
+      [doc, h1, t1, t2, t3, t4, portal, deleted],
+      'doc1',
+    )
+
+    expect(summary).toEqual({
+      items: [
+        {
+          remId: 't1',
+          status: 'in_progress',
+          text: 'Read chapter 3',
+          depth: 1,
+          ancestorIds: ['h1'],
+        },
+        {
+          remId: 't2',
+          status: 'done',
+          text: 'Review Cards',
+          depth: 2,
+          ancestorIds: ['h1', 't1'],
+        },
+        {
+          remId: 't3',
+          status: 'todo',
+          text: 'Practice quiz',
+          depth: 1,
+          ancestorIds: ['h1'],
+        },
+        {
+          remId: 't4',
+          status: 'cancelled',
+          text: 'Optional reading',
+          depth: 0,
+          ancestorIds: [],
+        },
+      ],
+      todo: 1,
+      inProgress: 1,
+      done: 1,
+      cancelled: 1,
+      activeTotal: 3,
+    })
   })
 })

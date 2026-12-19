@@ -248,7 +248,10 @@ function CardFormattedBody({
   }
 
   const display =
-    block.kind === 'h1' || block.kind === 'h2' || block.kind === 'h3'
+    block.kind === 'h1' ||
+    block.kind === 'h2' ||
+    block.kind === 'h3' ||
+    block.kind === 'todo'
       ? block.text
       : text
   return <FormattedText text={display} interactive={false} />

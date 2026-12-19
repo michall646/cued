@@ -4,6 +4,7 @@ import { ReactNodeViewRenderer } from '@tiptap/react'
 import { RemBlockView } from '@/components/editor/NodeViews'
 import {
   backspaceInRemBlock,
+  cycleSelectedTodoBlocks,
   indentSelectedBlocks,
   moveSelectedBlocks,
   navigateAcrossBlocks,
@@ -159,6 +160,7 @@ export const OutlinerExtension = Extension.create<{
       },
       'Alt-ArrowUp': () => moveSelectedBlocks(this.editor, -1),
       'Alt-ArrowDown': () => moveSelectedBlocks(this.editor, 1),
+      'Mod-Enter': () => cycleSelectedTodoBlocks(this.editor),
       ArrowUp: () => navigateAcrossBlocks(this.editor, 'up'),
       ArrowDown: () => navigateAcrossBlocks(this.editor, 'down'),
     }

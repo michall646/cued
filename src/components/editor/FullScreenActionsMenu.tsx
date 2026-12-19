@@ -254,6 +254,18 @@ export function FullScreenActionsMenu({
         },
       })
     }
+    items.push({
+      id: 'cycle-todo-status',
+      group: 'Turn Into',
+      label: 'Cycle To-do status',
+      keywords: 'todo status cycle progress done cancelled',
+      shortcut: 'Ctrl+Enter',
+      icon: <CheckSquare className="size-4 text-muted-foreground" />,
+      run: () => {
+        turnRemBlocksInto(editor, touchedBlockIds, 'toggle_done')
+        onClose()
+      },
+    })
 
     // Bullet Color
     for (const c of HIGHLIGHT_COLORS) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -11,7 +11,6 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
-  Check,
   ChevronDown,
   ChevronRight,
   GripVertical,
@@ -20,6 +19,10 @@ import {
 } from 'lucide-react'
 import { LivePortalView } from '@/components/editor/LivePortalView'
 import type { BlockDropPlacement } from '@/components/editor/outlinerCommands'
+import {
+  TodoStatusGlyph,
+  TodoStatusPickerPopover,
+} from '@/components/editor/TodoStatusControls'
 import { useEditorBlockHost, useEditorHost } from '@/components/editor/useEditorHost'
 import { WikiLinkHoverPreview } from '@/components/WikiLinkHoverPreview'
 import {
@@ -27,6 +30,12 @@ import {
   isChildCardOperator,
   type CardOperator,
 } from '@/lib/cardParser'
+import {
+  TODO_STATUS_META,
+  nextTodoStatus,
+  normalizeTodoStatus,
+  type TodoStatus,
+} from '@/lib/markdownParser'
 import { resolveWikiLink } from '@/lib/referenceParser'
 import { cn } from '@/lib/utils'
 import type { HighlightColor } from '@/types/domain'
@@ -417,42 +426,250 @@ export function WikiLinkView(props: NodeViewProps) {
   )
 }
 
+interface ChildTodoProgress {
+  done: number
+  inProgress: number
+  total: number
+}
+
+function countChildTodoProgress(
+  remBlockNode: NodeViewProps['node'] | null | undefined,
+): ChildTodoProgress | null {
+  if (!remBlockNode || remBlockNode.childCount < 2) return null
+  const group = remBlockNode.lastChild
+  if (!group || group.type.name !== 'remGroup') return null
+
+  let done = 0
+  let inProgress = 0
+  let total = 0
+
+  for (let i = 0; i < group.childCount; i += 1) {
+    const child = group.child(i)
+    const body = child.firstChild
+    if (!body || body.type.name !== 'bulletTodo') continue
+    const childStatus = normalizeTodoStatus(
+      body.attrs.status,
+      body.attrs.checked,
+    )
+    if (childStatus === 'cancelled') continue
+    total += 1
+    if (childStatus === 'done') done += 1
+    else if (childStatus === 'in_progress') inProgress += 1
+  }
+
+  return total > 0 ? { done, inProgress, total } : null
+}
+
+function readTodoProgressForView(
+  props: NodeViewProps,
+): ChildTodoProgress | null {
+  const pos = props.getPos()
+  if (typeof pos !== 'number') return null
+  const docSize = props.editor.state.doc.content.size
+  if (pos < 0 || pos > docSize) return null
+  try {
+    const $pos = props.editor.state.doc.resolve(pos)
+    if ($pos.depth >= 1 && $pos.parent.type.name === 'remBlock') {
+      return countChildTodoProgress($pos.parent)
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 export function BulletTodoView(props: NodeViewProps) {
-  const checked = Boolean(props.node.attrs.checked)
+  const status = normalizeTodoStatus(
+    props.node.attrs.status,
+    props.node.attrs.checked,
+  )
+  const isEmpty = props.node.content.size === 0
+  const meta = TODO_STATUS_META[status]
+
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [progress, setProgress] = useState<ChildTodoProgress | null>(() =>
+    readTodoProgressForView(props),
+  )
+
+  const checkboxBtnRef = useRef<HTMLButtonElement>(null)
+  const longPressTimerRef = useRef<number | null>(null)
+  const longPressOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const suppressNextClickRef = useRef(false)
+  const getPosRef = useRef(props.getPos)
+  useEffect(() => {
+    getPosRef.current = props.getPos
+  }, [props.getPos])
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+    longPressOriginRef.current = null
+  }, [])
+
+  useEffect(() => clearLongPress, [clearLongPress])
+
+  const closePicker = useCallback(() => {
+    setPickerOpen(false)
+  }, [])
+
+  const applyStatus = useCallback(
+    (next: TodoStatus) => {
+      if (next !== status) {
+        props.updateAttributes({ status: next })
+      }
+    },
+    [props, status],
+  )
+
+  useEffect(() => {
+    const editor = props.editor
+    const syncProgress = () => {
+      const pos = getPosRef.current()
+      let next: ChildTodoProgress | null = null
+      if (typeof pos === 'number' && pos >= 0 && pos <= editor.state.doc.content.size) {
+        try {
+          const $pos = editor.state.doc.resolve(pos)
+          if ($pos.depth >= 1 && $pos.parent.type.name === 'remBlock') {
+            next = countChildTodoProgress($pos.parent)
+          }
+        } catch {
+          next = null
+        }
+      }
+      setProgress((prev) => {
+        if (prev === next) return prev
+        if (!prev || !next) return next
+        if (
+          prev.done === next.done &&
+          prev.inProgress === next.inProgress &&
+          prev.total === next.total
+        ) {
+          return prev
+        }
+        return next
+      })
+    }
+
+    syncProgress()
+    editor.on('transaction', syncProgress)
+    return () => {
+      editor.off('transaction', syncProgress)
+    }
+  }, [props.editor])
+
+  const ariaChecked =
+    status === 'done' ? true : status === 'in_progress' ? 'mixed' : false
 
   return (
     <NodeViewWrapper className="rem-todo-row flex items-start gap-2 py-0.5">
       <span className="rem-todo-checkbox-slot flex items-center shrink-0">
         <button
+          ref={checkboxBtnRef}
           type="button"
           role="checkbox"
-          aria-checked={checked}
-          aria-label={checked ? 'Mark incomplete' : 'Mark complete'}
+          aria-checked={ariaChecked}
+          aria-label={`${meta.label} — ${meta.ariaAction}`}
+          title={`${meta.label} (click to cycle, right-click for all)`}
+          data-todo-status={status}
           contentEditable={false}
           onMouseDown={(e) => {
             e.preventDefault()
             e.stopPropagation()
           }}
+          onPointerDown={(e) => {
+            if (e.pointerType === 'mouse') return
+            clearLongPress()
+            longPressOriginRef.current = { x: e.clientX, y: e.clientY }
+            longPressTimerRef.current = window.setTimeout(() => {
+              longPressTimerRef.current = null
+              longPressOriginRef.current = null
+              suppressNextClickRef.current = true
+              setPickerOpen(true)
+            }, 420)
+          }}
+          onPointerMove={(e) => {
+            const origin = longPressOriginRef.current
+            if (!origin) return
+            if (
+              Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 6
+            ) {
+              clearLongPress()
+            }
+          }}
+          onPointerUp={clearLongPress}
+          onPointerCancel={clearLongPress}
+          onPointerLeave={clearLongPress}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            clearLongPress()
+            setPickerOpen(true)
+          }}
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            props.updateAttributes({ checked: !checked })
+            if (suppressNextClickRef.current) {
+              suppressNextClickRef.current = false
+              return
+            }
+            if (pickerOpen) {
+              setPickerOpen(false)
+            }
+            props.updateAttributes({ status: nextTodoStatus(status) })
           }}
-          className={cn(
-            'size-5 sm:size-4 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer select-none',
-            checked
-              ? 'bg-primary border-primary text-primary-foreground'
-              : 'border-muted-foreground/50 hover:border-foreground',
-          )}
+          className="group/todo flex items-center justify-center rounded cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {checked && <Check className="size-3 stroke-[2.5]" />}
+          <TodoStatusGlyph status={status} />
         </button>
       </span>
-      <NodeViewContent
-        className={cn(
-          'rem-todo-text flex-1 min-w-0 outline-none',
-          checked && 'line-through text-muted-foreground',
+      <div className="relative flex-1 min-w-0">
+        {isEmpty && (
+          <span
+            contentEditable={false}
+            aria-hidden="true"
+            className="rem-todo-placeholder pointer-events-none select-none absolute left-0 top-0"
+          >
+            To-do...
+          </span>
         )}
+        <NodeViewContent
+          className={cn(
+            'rem-todo-text outline-none',
+            status === 'done' && 'line-through text-muted-foreground',
+            status === 'cancelled' &&
+              'line-through text-muted-foreground/70 decoration-muted-foreground/50',
+          )}
+        />
+      </div>
+      {progress && (
+        <span
+          contentEditable={false}
+          data-todo-progress={`${progress.done}/${progress.total}`}
+          title={`${progress.done} of ${progress.total} sub-tasks done${progress.inProgress > 0 ? ` (${progress.inProgress} in progress)` : ''}`}
+          className="rem-todo-checkbox-slot flex items-center shrink-0 select-none"
+        >
+          <span
+            className={cn(
+              'rounded-full px-1.5 py-0.5 text-[10px] font-medium font-mono tabular-nums leading-none',
+              progress.done === progress.total
+                ? 'bg-success/15 text-success'
+                : progress.inProgress > 0
+                  ? 'bg-primary/15 text-primary'
+                  : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {progress.done}/{progress.total}
+          </span>
+        </span>
+      )}
+      <TodoStatusPickerPopover
+        open={pickerOpen}
+        anchorRef={checkboxBtnRef}
+        currentStatus={status}
+        onSelect={applyStatus}
+        onClose={closePicker}
       />
     </NodeViewWrapper>
   )

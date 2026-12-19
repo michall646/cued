@@ -179,4 +179,44 @@ describe('exportWorkspace', () => {
     const md = exportRemTreeToMarkdown([target, doc, b1], doc)
     expect(md).toBe('# Cardiology\n\n- Treat [[Myocardial Infarction|MI]] promptly')
   })
+
+  it('exports nested 4-state todos without double bullet dashes', () => {
+    const doc = makeRem({ id: 'd1', type: 'document', content: 'Tasks' })
+    const t1 = makeRem({
+      id: 't1',
+      parentId: 'd1',
+      orderKey: 'a0',
+      content: '- [/] Study Biology',
+    })
+    const t2 = makeRem({
+      id: 't2',
+      parentId: 't1',
+      orderKey: 'a0',
+      content: '- [x] Read notes',
+    })
+    const t3 = makeRem({
+      id: 't3',
+      parentId: 't1',
+      orderKey: 'a1',
+      content: '- [ ] Practice cards',
+    })
+    const t4 = makeRem({
+      id: 't4',
+      parentId: 't1',
+      orderKey: 'a2',
+      content: '- [-] Skip bonus',
+    })
+
+    const md = exportRemTreeToMarkdown([doc, t1, t2, t3, t4], doc)
+    expect(md).toBe(
+      [
+        '# Tasks',
+        '',
+        '- [/] Study Biology',
+        '  - [x] Read notes',
+        '  - [ ] Practice cards',
+        '  - [-] Skip bonus',
+      ].join('\n'),
+    )
+  })
 })

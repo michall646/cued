@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 import { createNotionExtensions } from '@/components/editor/notionExtensions'
 import {
+  cycleSelectedTodoBlocks,
   ensureEmptyBlockAfter,
   focusOrAppendTrailingBlock,
   focusOrInsertBlockBelow,
@@ -12,6 +13,7 @@ import {
   outdentSelectedBlocks,
   rewriteRemBlocksCardDirection,
   setRemBlocksHighlightColor,
+  setRemBlocksTodoStatus,
   splitRemBlockOnEnter,
   swapRemBlocksCardSides,
   turnRemBlocksInto,
@@ -518,6 +520,70 @@ describe('outlinerCommands with real TipTap Editor', () => {
       expect(flat.find((r) => r.id === targetId)?.parentId).toBe('doc1')
       expect(editor.state.selection.from - findPos()).toBe(offsetBefore)
     }
+
+    editor.destroy()
+  })
+
+  it('cycles todos via Mod-Enter, sets status directly, creates fresh todo on Enter, and ignores non-todo blocks', () => {
+    const editor = createTestEditor([
+      makeRem({ id: 'p1', orderKey: 'a0', content: 'Plain task' }),
+      makeRem({ id: 'h1', orderKey: 'a1', content: '# Section' }),
+    ])
+
+    // Focus plain paragraph p1 -> Mod-Enter cycles paragraph -> [ ] -> [/] -> [x] -> [ ]
+    editor.commands.setTextSelection(3)
+    expect(cycleSelectedTodoBlocks(editor)).toBe(true)
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [ ] Plain task')
+
+    expect(cycleSelectedTodoBlocks(editor)).toBe(true)
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [/] Plain task')
+
+    expect(cycleSelectedTodoBlocks(editor)).toBe(true)
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [x] Plain task')
+
+    expect(cycleSelectedTodoBlocks(editor)).toBe(true)
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [ ] Plain task')
+
+    // Set cancelled directly and verify Mod-Enter revives to [ ]
+    setRemBlocksTodoStatus(editor, ['p1'], 'cancelled')
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [-] Plain task')
+
+    expect(cycleSelectedTodoBlocks(editor)).toBe(true)
+    expect(
+      flattenTipTapDocToRems(editor.getJSON(), 'doc1').find((r) => r.id === 'p1')
+        ?.content,
+    ).toBe('- [ ] Plain task')
+
+    // Enter inside a todo creates a fresh todo with status 'todo'
+    setRemBlocksTodoStatus(editor, ['p1'], 'in_progress')
+    const p1Size = editor.state.doc.child(0).nodeSize
+    editor.commands.setTextSelection(p1Size - 2)
+    expect(splitRemBlockOnEnter(editor)).toBe(true)
+    const afterSplit = flattenTipTapDocToRems(editor.getJSON(), 'doc1')
+    expect(afterSplit).toHaveLength(3)
+    expect(afterSplit[0].content).toBe('- [/] Plain task')
+    expect(afterSplit[1].content).toBe('- [ ] ')
+
+    // Mod-Enter inside heading returns false so special blocks are unaffected
+    const headingBlockPos =
+      editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize
+    editor.commands.setTextSelection(headingBlockPos + 3)
+    expect(cycleSelectedTodoBlocks(editor)).toBe(false)
 
     editor.destroy()
   })
