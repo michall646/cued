@@ -14,6 +14,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { parseBulletBlockWithOffset } from '@/lib/markdownParser'
 import { parseMediaAssetId } from '@/lib/media'
 import { importSharePayload } from '@/lib/share/bundle'
@@ -358,42 +359,21 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div
-                  role="tablist"
-                  aria-label="Share preview tabs"
-                  className="inline-flex rounded-lg border bg-muted/50 p-1 gap-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewTab === 'notes'}
-                    onClick={() => setPreviewTab('notes')}
-                    className={cn(
-                      'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5',
-                      previewTab === 'notes'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                    )}
+                <Tabs value={previewTab} onValueChange={setPreviewTab}>
+                  <TabsList
+                    aria-label="Share preview tabs"
+                    className="inline-flex"
                   >
-                    <BookOpen className="size-3.5" />
-                    <span>Notes ({outlineRows.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewTab === 'cards'}
-                    onClick={() => setPreviewTab('cards')}
-                    className={cn(
-                      'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5',
-                      previewTab === 'cards'
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                    )}
-                  >
-                    <Link2 className="size-3.5" />
-                    <span>Flashcards ({payload.cards.length})</span>
-                  </button>
-                </div>
+                    <TabsTrigger value="notes" className="px-3 py-1">
+                      <BookOpen className="size-3.5" />
+                      <span>Notes ({outlineRows.length})</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="cards" className="px-3 py-1">
+                      <Link2 className="size-3.5" />
+                      <span>Flashcards ({payload.cards.length})</span>
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
 
                 <span className="text-[11px] text-muted-foreground">
                   Read-only preview

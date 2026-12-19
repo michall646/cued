@@ -49,7 +49,7 @@ describe('StructuredCardList enhanced UX (#42)', () => {
     })
   })
 
-  it('supports checkable multiline items across hidden preview and revealed state', () => {
+  it('renders non-interactive skeletons in full hidden preview and reveals missed-item marking after reveal', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     const root = createRoot(container)
@@ -61,22 +61,13 @@ describe('StructuredCardList enhanced UX (#42)', () => {
           fallbackText=""
           variant="multiline"
           hiddenPreview
-          checkable
         />,
       )
     })
 
-    const statusBefore = container.querySelector('[data-testid="list-selfcheck-status"]')
-    expect(statusBefore?.textContent).toContain('0 / 4 recalled')
-
-    const firstCheck = container.querySelector('[data-check-item="i1"]') as HTMLButtonElement
-    act(() => {
-      firstCheck.click()
-    })
-    expect(firstCheck.getAttribute('aria-pressed')).toBe('true')
-    expect(
-      container.querySelector('[data-testid="list-selfcheck-status"]')?.textContent,
-    ).toContain('1 / 4 recalled')
+    // No clickable checkboxes on blank pre-reveal skeleton bars
+    expect(container.querySelectorAll('[data-check-item]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-hidden-item]')).toHaveLength(4)
 
     act(() => {
       root.render(
@@ -88,21 +79,74 @@ describe('StructuredCardList enhanced UX (#42)', () => {
         />,
       )
     })
+
+    const statusBefore = container.querySelector(
+      '[data-testid="list-selfcheck-status"]',
+    )
+    expect(statusBefore?.textContent).toContain('Tap any item you missed')
+    expect(statusBefore?.textContent).toContain('All recalled')
     expect(container.querySelectorAll('[data-revealed-item]')).toHaveLength(4)
-    const revCheck = container.querySelector('[data-check-item="i1"]') as HTMLButtonElement
+
+    const revCheck = container.querySelector(
+      '[data-check-item="i1"]',
+    ) as HTMLButtonElement
     act(() => {
       revCheck.click()
     })
+    expect(revCheck.getAttribute('aria-pressed')).toBe('true')
+    expect(revCheck.getAttribute('data-missed-item')).toBe('true')
     expect(
       container.querySelector('[data-testid="list-selfcheck-status"]')?.textContent,
-    ).toContain('1 / 4 checked')
+    ).toContain('1 missed')
+
+    const clearBtn = container.querySelector(
+      '[data-testid="list-clear-missed-btn"]',
+    ) as HTMLButtonElement
+    expect(clearBtn).not.toBeNull()
+    act(() => {
+      clearBtn.click()
+    })
+    expect(
+      container.querySelector('[data-testid="list-selfcheck-status"]')?.textContent,
+    ).toContain('All recalled')
 
     act(() => {
       root.unmount()
     })
   })
 
-  it('syncs ordered step badge, top-level bullet dot, and self-check state to accentColor', () => {
+  it('shows already-recalled context visibly while hiding only missed items in Missed-only focus mode', () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    const recalledContextIds = new Set(['i1', 'i3'])
+
+    act(() => {
+      root.render(
+        <StructuredCardList
+          items={SAMPLE_ITEMS.slice(0, 4)}
+          fallbackText=""
+          variant="multiline"
+          hiddenPreview
+          recalledContextIds={recalledContextIds}
+        />,
+      )
+    })
+
+    expect(container.querySelectorAll('[data-context-item]')).toHaveLength(2)
+    expect(container.querySelectorAll('[data-hidden-item]')).toHaveLength(2)
+    expect(container.textContent).toContain('Vitamin A')
+    expect(container.textContent).toContain('Vitamin D')
+    expect(container.textContent).not.toContain('Vision (retinal)')
+    expect(container.textContent).not.toContain('Calcium absorption')
+
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('syncs ordered step badge and top-level bullet dot to accentColor', () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     const root = createRoot(container)
@@ -136,26 +180,6 @@ describe('StructuredCardList enhanced UX (#42)', () => {
 
     const topBullet = container.querySelector('[data-bullet-depth="0"]')
     expect(topBullet?.className).toContain('bg-purple-500')
-
-    act(() => {
-      root.render(
-        <StructuredCardList
-          items={SAMPLE_ITEMS.slice(0, 4)}
-          fallbackText=""
-          variant="multiline"
-          hiddenPreview
-          checkable
-          accentColor="sky"
-        />,
-      )
-    })
-
-    const checkBtn = container.querySelector('[data-check-item="i1"]') as HTMLButtonElement
-    act(() => {
-      checkBtn.click()
-    })
-    expect(checkBtn.className).toContain('bg-sky-500/10')
-    expect(checkBtn.className).toContain('text-sky-700')
 
     act(() => {
       root.unmount()

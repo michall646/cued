@@ -9,6 +9,7 @@ import type {
   AiProviderPresetId,
   AiResponseLanguage,
   AiTutorStyle,
+  AiVoiceEngine,
 } from '@/lib/ai/types'
 import type { SupportedLocale } from '@/lib/settingsStore'
 
@@ -25,7 +26,12 @@ export const DEFAULT_AI_CONFIG: AiProviderConfig = {
   sessionOnly: false,
   tutorStyle: 'socratic',
   responseLanguage: 'auto',
+  voiceEngine: 'auto',
+  voiceLanguage: 'auto',
+  transcriptionModel: '',
 }
+
+const VALID_VOICE_ENGINES = new Set<AiVoiceEngine>(['auto', 'ai', 'browser'])
 
 const VALID_TUTOR_STYLES = new Set<AiTutorStyle>([
   'socratic',
@@ -132,6 +138,23 @@ export function normalizeAiConfig(
       ? (raw.responseLanguage as AiResponseLanguage)
       : DEFAULT_AI_CONFIG.responseLanguage
 
+  const voiceEngine: AiVoiceEngine =
+    typeof raw?.voiceEngine === 'string' &&
+    VALID_VOICE_ENGINES.has(raw.voiceEngine as AiVoiceEngine)
+      ? (raw.voiceEngine as AiVoiceEngine)
+      : 'auto'
+
+  const voiceLanguage: AiResponseLanguage =
+    typeof raw?.voiceLanguage === 'string' &&
+    VALID_RESPONSE_LANGUAGES.has(raw.voiceLanguage as AiResponseLanguage)
+      ? (raw.voiceLanguage as AiResponseLanguage)
+      : 'auto'
+
+  const transcriptionModel =
+    typeof raw?.transcriptionModel === 'string'
+      ? raw.transcriptionModel.trim()
+      : ''
+
   const rawBaseUrl =
     typeof raw?.baseUrl === 'string' ? raw.baseUrl.trim() : undefined
   const rawModel = typeof raw?.model === 'string' ? raw.model.trim() : undefined
@@ -168,6 +191,9 @@ export function normalizeAiConfig(
     sessionOnly: Boolean(raw?.sessionOnly),
     tutorStyle,
     responseLanguage,
+    voiceEngine,
+    voiceLanguage,
+    transcriptionModel,
   }
 }
 

@@ -239,6 +239,11 @@ export interface Rem {
   content: string
   /** Optional target Rem ID when type === 'portal' */
   portalTargetId: string | null
+  portalHiddenChildIds?: string[]
+  portalIncludeInStudy?: boolean
+  aliases?: string[]
+  isTemplate?: boolean
+  hideExtraDetail?: boolean
   isPinned: boolean
   collapsed: boolean
   tags: string[]
@@ -272,6 +277,7 @@ export interface Card {
   answer: string
   stableKey?: string | null
   items?: StructuredCardItem[] | null
+  missedItemIds?: string[]
   occlusion?: CardOcclusionMeta | null
   tableMeta?: CardTableMeta | null
   fsrsState: FsrsCardState
@@ -285,6 +291,8 @@ export interface Card {
   dueAt: number
   lastReviewedAt: number | null
   suspended: boolean
+  flagged?: boolean
+  flagNote?: string | null
   updatedHlc: string
   deletedAt: number | null
   purgedAt?: number | null

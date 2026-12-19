@@ -31,6 +31,12 @@ import {
 import { AiProviderIcon } from '@/components/AiProviderIcon'
 import { TutorMarkdown } from '@/components/TutorMarkdown'
 import { Button } from '@/components/ui/button'
+import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+} from '@/components/ui/tabs'
 import { useAiConfig } from '@/lib/ai/config'
 import type { BuiltAiContext } from '@/lib/ai/contextBuilder'
 import { isAbortError } from '@/lib/ai/errors'
@@ -680,7 +686,14 @@ export function TutorDrawer({
       {/* Scope Switcher + Collapsible Context Bar */}
       <div className="border-b bg-muted/20 px-3.5 py-1.5 shrink-0 space-y-1.5">
         {scopeOptions && scopeOptions.length > 1 && (
-          <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-0.5 text-[11px] overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Tutor scope"
+            className={cn(
+              'flex items-center gap-1 text-[11px] overflow-x-auto no-scrollbar',
+              TABS_LIST_SM_CLASS,
+            )}
+          >
             {scopeOptions.map((opt) => (
               <button
                 key={opt.id}
@@ -689,10 +702,11 @@ export function TutorDrawer({
                 aria-pressed={opt.active}
                 onClick={opt.onSelect}
                 className={cn(
-                  'flex-1 min-w-fit whitespace-nowrap rounded-md px-2.5 py-1.5 sm:py-1 font-medium transition-colors cursor-pointer',
+                  TABS_TRIGGER_BASE_CLASS,
+                  'flex-1 min-w-fit whitespace-nowrap px-2.5 py-1.5 sm:py-1',
                   opt.active
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
+                    ? TABS_TRIGGER_ACTIVE_CLASS
+                    : TABS_TRIGGER_INACTIVE_CLASS,
                 )}
               >
                 {opt.label}

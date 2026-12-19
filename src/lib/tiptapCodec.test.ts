@@ -51,6 +51,8 @@ describe('tiptapCodec', () => {
       '==yellow== and ==blue:colored highlight==',
       '{{c1::Mitochondria}} is the {{c2::powerhouse}}',
       'See [[Cell Biology]] for details',
+      'See [[Heart Attack|MI]] and [[rem:doc1|Myocardial Infarction|MI]]',
+      'See [[rem:doc2|Pharmacology]]',
       'Mitochondria :: Powerhouse of the cell',
       'H2O <> Water',
       'ATP << Energy currency',

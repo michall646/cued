@@ -16,6 +16,12 @@ import { FloatingPortal } from '@/components/FloatingPortal'
 import { RemIcon } from '@/components/RemIcon'
 import { StudySplitButton } from '@/components/StudySplitButton'
 import { Button } from '@/components/ui/button'
+import {
+  TABS_LIST_SM_CLASS,
+  TABS_TRIGGER_ACTIVE_CLASS,
+  TABS_TRIGGER_BASE_CLASS,
+  TABS_TRIGGER_INACTIVE_CLASS,
+} from '@/components/ui/tabs'
 import type { DeckKnowledgeStat } from '@/lib/detailedStats'
 import { rectFromDOMRect, type RectLike } from '@/lib/floatingPosition'
 import type { ReviewOrder } from '@/lib/settingsStore'
@@ -254,29 +260,38 @@ export function DecksTab({
           </div>
 
           {disabledDeckCount > 0 && (
-            <div className="inline-flex items-center gap-1 rounded-lg border bg-card/40 p-0.5">
+            <div
+              role="group"
+              aria-label="Deck status filter"
+              className={cn('inline-flex items-center gap-1', TABS_LIST_SM_CLASS)}
+            >
               {(
                 [
                   { id: 'all', label: 'All', count: decks.length },
                   { id: 'active', label: 'Active', count: activeDeckCount },
                   { id: 'disabled', label: 'Disabled', count: disabledDeckCount },
                 ] as const
-              ).map((pill) => (
-                <button
-                  key={pill.id}
-                  type="button"
-                  onClick={() => setStatusFilter(pill.id)}
-                  className={cn(
-                    'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer',
-                    effectiveStatusFilter === pill.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{pill.label}</span>
-                  <span className="opacity-75 tabular-nums">{pill.count}</span>
-                </button>
-              ))}
+              ).map((pill) => {
+                const active = effectiveStatusFilter === pill.id
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(pill.id)}
+                    className={cn(
+                      TABS_TRIGGER_BASE_CLASS,
+                      'gap-1 px-2 py-1 text-[11px]',
+                      active
+                        ? TABS_TRIGGER_ACTIVE_CLASS
+                        : TABS_TRIGGER_INACTIVE_CLASS,
+                    )}
+                  >
+                    <span>{pill.label}</span>
+                    <span className="opacity-75 tabular-nums">{pill.count}</span>
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
@@ -285,7 +300,8 @@ export function DecksTab({
           {hasFolders && (
             <Button
               type="button"
-              variant={groupByFolder ? 'secondary' : 'outline'}
+              aria-pressed={groupByFolder}
+              variant={groupByFolder ? 'default' : 'outline'}
               size="sm"
               className="h-10 sm:h-8 text-xs gap-1.5"
               onClick={() => setGroupByFolder((v) => !v)}

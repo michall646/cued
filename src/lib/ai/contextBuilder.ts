@@ -339,6 +339,26 @@ export function buildCardContext(input: CardContextInput): BuiltAiContext {
     }
   }
 
+  if (
+    input.card.missedItemIds &&
+    input.card.missedItemIds.length > 0 &&
+    input.card.items &&
+    input.card.items.length > 0
+  ) {
+    const missedSet = new Set(input.card.missedItemIds)
+    const missedTexts = input.card.items
+      .filter((item) => missedSet.has(item.remId))
+      .map((item) => sanitizeTextForPrompt(item.text).trim())
+      .filter(Boolean)
+    if (missedTexts.length > 0) {
+      llmFlashcardLines.push(
+        input.hideAnswerInPreview
+          ? `Previously Missed Items (${missedTexts.length} — focus spoiler-free hints on these WITHOUT revealing them verbatim): ${missedTexts.join('; ')}`
+          : `Previously Missed Items (focus review/explanations on these): ${missedTexts.join('; ')}`,
+      )
+    }
+  }
+
   const llmFlashcardSection = llmFlashcardLines.join('\n')
   const previewFlashcardSection = previewFlashcardLines.join('\n')
 

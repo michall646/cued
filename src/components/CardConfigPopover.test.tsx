@@ -7,11 +7,13 @@ const {
   mockResetCardsProgress,
   mockSetCardsSuspendedByIds,
   mockSetRemCardsSuspended,
+  mockSetRemHideExtraDetail,
   mockUpdateRemContent,
 } = vi.hoisted(() => ({
   mockResetCardsProgress: vi.fn().mockResolvedValue(undefined),
   mockSetCardsSuspendedByIds: vi.fn().mockResolvedValue(undefined),
   mockSetRemCardsSuspended: vi.fn().mockResolvedValue(undefined),
+  mockSetRemHideExtraDetail: vi.fn().mockResolvedValue(undefined),
   mockUpdateRemContent: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -22,6 +24,7 @@ vi.mock('@/db/cardRepository', () => ({
 }))
 
 vi.mock('@/db/remRepository', () => ({
+  setRemHideExtraDetail: mockSetRemHideExtraDetail,
   updateRemContent: mockUpdateRemContent,
 }))
 

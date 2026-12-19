@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { copyTextToClipboard } from '@/lib/exportWorkspace'
 import { buildShareAppUrl } from '@/lib/hashRoute'
 import { buildSharePayload } from '@/lib/share/bundle'
@@ -36,7 +37,6 @@ import {
 } from '@/lib/share/githubShare'
 import type { GitHubShareConfig, SharePayload } from '@/lib/share/types'
 import { loadGitHubConfig } from '@/lib/sync/adapters/githubAdapter'
-import { cn } from '@/lib/utils'
 import type { Card, Rem } from '@/types/domain'
 
 type ShareTab = 'inline' | 'github' | 'url'
@@ -390,57 +390,22 @@ function ShareLinkModalContent({
             </div>
           ) : (
             <>
-              <div
-                role="tablist"
-                aria-label="Share method"
-                className="grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'inline'}
-                  onClick={() => setTab('inline')}
-                  className={cn(
-                    'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
-                    tab === 'inline'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                  )}
-                >
-                  <Link2 className="size-3.5 shrink-0" />
-                  <span>Quick Link</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'github'}
-                  onClick={() => setTab('github')}
-                  className={cn(
-                    'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
-                    tab === 'github'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                  )}
-                >
-                  <Lock className="size-3.5 shrink-0" />
-                  <span>GitHub (E2EE)</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === 'url'}
-                  onClick={() => setTab('url')}
-                  className={cn(
-                    'rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5',
-                    tab === 'url'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-                  )}
-                >
-                  <Globe className="size-3.5 shrink-0" />
-                  <span>Host Yourself</span>
-                </button>
-              </div>
+              <Tabs value={tab} onValueChange={setTab}>
+                <TabsList aria-label="Share method" className="grid grid-cols-3">
+                  <TabsTrigger value="inline" className="px-2">
+                    <Link2 className="size-3.5 shrink-0" />
+                    <span>Quick Link</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="github" className="px-2">
+                    <Lock className="size-3.5 shrink-0" />
+                    <span>GitHub (E2EE)</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="url" className="px-2">
+                    <Globe className="size-3.5 shrink-0" />
+                    <span>Host Yourself</span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
 
               {tab === 'inline' && inlineInfo && (
                 <div className="space-y-3">

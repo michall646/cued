@@ -173,6 +173,25 @@ describe('DecksTab', () => {
     })
     expect(onToggleDeckDisabled).toHaveBeenCalledWith('folder-lang', false)
 
+    // Filter pills & Folders toggle high-contrast styling
+    const statusGroup = container.querySelector(
+      '[role="group"][aria-label="Deck status filter"]',
+    ) as HTMLElement
+    expect(statusGroup).not.toBeNull()
+    expect(statusGroup.className).toContain('bg-muted/65')
+
+    const allFilterBtn = Array.from(
+      statusGroup.querySelectorAll('button'),
+    ).find((b) => b.textContent?.startsWith('All'))!
+    expect(allFilterBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(allFilterBtn.className).toContain('bg-primary')
+
+    const foldersToggle = Array.from(
+      container.querySelectorAll('button'),
+    ).find((b) => b.textContent?.trim() === 'Folders')!
+    expect(foldersToggle.getAttribute('aria-pressed')).toBe('true')
+    expect(foldersToggle.className).toContain('bg-primary')
+
     // Filter pills: Disabled
     const disabledFilterBtn = Array.from(
       container.querySelectorAll('button'),
@@ -180,6 +199,10 @@ describe('DecksTab', () => {
     await act(async () => {
       disabledFilterBtn.click()
     })
+    expect(disabledFilterBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(disabledFilterBtn.className).toContain('bg-primary')
+    expect(allFilterBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(allFilterBtn.className).not.toContain('bg-primary')
     expect(container.textContent).toContain('Neurology')
     expect(container.textContent).toContain('French')
     expect(container.textContent).not.toContain('Cardiology')

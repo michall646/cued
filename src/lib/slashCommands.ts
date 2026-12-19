@@ -238,6 +238,13 @@ export const SLASH_COMMANDS: ReadonlyArray<SlashCommandDef> = [
     keywords: ['today', 'date', 'now'],
   },
   {
+    id: 'template',
+    label: 'Insert Template',
+    description: 'Insert a reusable note blueprint',
+    category: 'Actions',
+    keywords: ['template', 'blueprint', 'snippet', 'slot'],
+  },
+  {
     id: 'collapse',
     label: 'Toggle Collapse',
     description: 'Collapse or expand child bullets',

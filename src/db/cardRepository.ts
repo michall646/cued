@@ -243,7 +243,9 @@ export function getCardsInScope(
     const map = childrenByParent ?? buildActiveChildrenMap(allRems)
     allowedRemIds = new Set<string>()
     for (const id of scopeRemIds) {
-      for (const subId of collectSubtreeIds(allRems, id, map)) {
+      for (const subId of collectSubtreeIds(allRems, id, map, {
+        includeStudyPortals: true,
+      })) {
         allowedRemIds.add(subId)
       }
     }
@@ -434,6 +436,16 @@ export async function syncCardsForRem(remId: string): Promise<void> {
         const tableMetaChanged =
           JSON.stringify(existing.tableMeta ?? null) !==
           JSON.stringify(nextTableMeta)
+        const nextMissedItemIds = existing.missedItemIds?.length
+          ? nextItems && nextItems.length > 0
+            ? existing.missedItemIds.filter((id) =>
+                nextItems.some((item) => item.remId === id),
+              )
+            : []
+          : existing.missedItemIds
+        const missedChanged =
+          JSON.stringify(existing.missedItemIds ?? null) !==
+          JSON.stringify(nextMissedItemIds ?? null)
         if (
           existing.cardType !== spec.cardType ||
           existing.prompt !== spec.prompt ||
@@ -442,6 +454,7 @@ export async function syncCardsForRem(remId: string): Promise<void> {
           occlusionChanged ||
           itemsChanged ||
           tableMetaChanged ||
+          missedChanged ||
           existing.deletedAt !== null
         ) {
           await db.cards.update(existing.id, {
@@ -450,6 +463,7 @@ export async function syncCardsForRem(remId: string): Promise<void> {
             answer: spec.answer,
             stableKey: nextStableKey,
             items: nextItems,
+            ...(missedChanged ? { missedItemIds: nextMissedItemIds } : {}),
             occlusion: nextOcclusion,
             tableMeta: nextTableMeta,
             deletedAt: null,
@@ -515,6 +529,7 @@ export interface StudyQueueParams {
   allCards: Card[]
   scopeRemId?: string | null
   scopeTag?: string | null
+  customCardIds?: string[] | null
   activeExamPlans?: ExamPlan[]
   focusedExamPlan?: ExamPlan | null
   cramMode?: boolean
@@ -813,12 +828,16 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
   }
 
   let allowedRemIds: Set<string> | null = null
-  if (params.scopeRemId) {
+  const customCardIdSet =
+    params.customCardIds != null ? new Set(params.customCardIds) : null
+  if (!customCardIdSet && params.scopeRemId) {
     allowedRemIds = new Set(
-      collectSubtreeIds(params.allRems, params.scopeRemId, activeChildrenMap),
+      collectSubtreeIds(params.allRems, params.scopeRemId, activeChildrenMap, {
+        includeStudyPortals: true,
+      }),
     )
   }
-  if (params.scopeTag) {
+  if (!customCardIdSet && params.scopeTag) {
     const tagAllowedIds = getRemIdsForTag(
       params.allRems,
       params.scopeTag,
@@ -879,8 +898,9 @@ export function getScopeQueueStatus(params: StudyQueueParams): ScopeQueueStatus 
 
   for (const card of params.allCards) {
     if (card.deletedAt !== null) continue
+    if (customCardIdSet && !customCardIdSet.has(card.id)) continue
     if (allowedRemIds && !allowedRemIds.has(card.remId)) continue
-    if (disabledRemIds.has(card.remId)) {
+    if (!customCardIdSet && disabledRemIds.has(card.remId)) {
       disabledCount += 1
       continue
     }
@@ -1179,6 +1199,7 @@ export function buildStudyQueue(params: StudyQueueParams): Card[] {
 export interface ReviewTrackingOptions {
   trackingEnabled?: boolean
   trackResponseTime?: boolean
+  missedItemIds?: string[] | null
 }
 
 export async function recordCardReview(
@@ -1206,10 +1227,17 @@ export async function recordCardReview(
   const becameLeech =
     leechThreshold > 0 && rating === 1 && updatedFields.lapses >= leechThreshold
   const shouldSuspend = becameLeech && leechAction === 'suspend'
+  const hasMissedUpdate = tracking?.missedItemIds !== undefined
+  const normalizedMissedIds = hasMissedUpdate
+    ? tracking.missedItemIds && tracking.missedItemIds.length > 0
+      ? tracking.missedItemIds
+      : []
+    : card.missedItemIds
 
   const updatedCard: Card = {
     ...card,
     ...updatedFields,
+    ...(hasMissedUpdate ? { missedItemIds: normalizedMissedIds } : {}),
     suspended: shouldSuspend ? true : card.suspended,
     updatedHlc: hlc,
   }
@@ -1228,6 +1256,7 @@ export async function recordCardReview(
     await db.transaction('rw', db.cards, db.reviewLogs, async () => {
       await db.cards.update(card.id, {
         ...updatedFields,
+        ...(hasMissedUpdate ? { missedItemIds: normalizedMissedIds } : {}),
         suspended: shouldSuspend ? true : card.suspended,
         updatedHlc: hlc,
       })
@@ -1236,6 +1265,7 @@ export async function recordCardReview(
   } else {
     await db.cards.update(card.id, {
       ...updatedFields,
+      ...(hasMissedUpdate ? { missedItemIds: normalizedMissedIds } : {}),
       suspended: shouldSuspend ? true : card.suspended,
       updatedHlc: hlc,
     })
@@ -1286,6 +1316,27 @@ export async function setCardsSuspendedByIds(
     .filter((c) => c.deletedAt === null && targetSet.has(c.id))
     .modify((card) => {
       card.suspended = suspended
+      card.updatedHlc = hlc
+    })
+}
+
+export async function setCardsFlaggedByIds(
+  cardIds: string[],
+  flagged: boolean,
+  flagNote?: string | null,
+): Promise<void> {
+  if (cardIds.length === 0) return
+  const targetSet = new Set(cardIds)
+  const hlc = nextHlc()
+  await db.cards
+    .filter((c) => c.deletedAt === null && targetSet.has(c.id))
+    .modify((card) => {
+      card.flagged = flagged
+      if (!flagged) {
+        card.flagNote = null
+      } else if (flagNote !== undefined) {
+        card.flagNote = flagNote
+      }
       card.updatedHlc = hlc
     })
 }

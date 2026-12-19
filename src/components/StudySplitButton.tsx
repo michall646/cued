@@ -159,19 +159,19 @@ export function StudySplitButton({
     : 'border-l border-border'
 
   const mainHeight =
-    size === 'lg' ? 'h-10' : size === 'xs' ? 'h-8 sm:h-7' : 'h-8'
+    size === 'lg' ? 'h-10' : size === 'xs' ? 'h-8 sm:h-7' : 'h-9 sm:h-8'
   const mainPad =
     size === 'lg'
       ? 'px-4 sm:px-5 text-sm gap-2'
       : size === 'xs'
         ? 'px-2.5 text-xs gap-1'
-        : 'px-2.5 sm:px-3 text-xs gap-1.5'
+        : 'px-3 text-[13px] sm:text-xs gap-1.5'
   const arrowPad =
     size === 'lg'
       ? 'px-3 sm:px-2.5'
       : size === 'xs'
         ? 'px-2 sm:px-1.5'
-        : 'px-2'
+        : 'px-2.5 sm:px-2'
 
   function pickOption(cram: boolean, order: ReviewOrder) {
     setOpen(false)
@@ -182,7 +182,8 @@ export function StudySplitButton({
     <div
       ref={wrapRef}
       className={cn(
-        'inline-flex items-stretch max-w-full rounded-md overflow-hidden shrink-0 select-none',
+        'inline-flex items-stretch max-w-full overflow-hidden shrink-0 select-none',
+        size === 'sm' ? 'rounded-lg sm:rounded-md' : 'rounded-md',
         containerStyle,
         className,
       )}
@@ -199,10 +200,10 @@ export function StudySplitButton({
           itemHoverStyle,
         )}
       >
-        <LeadIcon className={leadIconClass} />
-        <span>{hasDue ? label : practiceLabel}</span>
+        <LeadIcon className={cn(leadIconClass, 'shrink-0')} />
+        <span className="truncate">{hasDue ? label : practiceLabel}</span>
         {showCounts && hasDue && (
-          <span className="rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums">
+          <span className="shrink-0 rounded bg-primary-foreground/15 px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums">
             <span className="sm:hidden">
               {dueCount}/{totalCards}
             </span>
@@ -212,7 +213,7 @@ export function StudySplitButton({
           </span>
         )}
         {showCounts && isPracticeOnly && (
-          <span className="text-[11px] text-muted-foreground tabular-nums">
+          <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
             {practiceCountLabel ?? `0 / ${totalCards}`}
           </span>
         )}

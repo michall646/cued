@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -11,27 +11,25 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
-  ArrowUpRight,
   Check,
   ChevronDown,
   ChevronRight,
   GripVertical,
-  Link2,
   ListOrdered,
   Plus,
-  Trash2,
 } from 'lucide-react'
+import { LivePortalView } from '@/components/editor/LivePortalView'
 import type { BlockDropPlacement } from '@/components/editor/outlinerCommands'
 import { useEditorBlockHost, useEditorHost } from '@/components/editor/useEditorHost'
-import { FormattedText } from '@/components/FormattedText'
+import { WikiLinkHoverPreview } from '@/components/WikiLinkHoverPreview'
 import {
   getOperatorCardKind,
   isChildCardOperator,
   type CardOperator,
 } from '@/lib/cardParser'
-import { buildSortedActiveChildrenMap } from '@/lib/tree'
+import { resolveWikiLink } from '@/lib/referenceParser'
 import { cn } from '@/lib/utils'
-import type { HighlightColor, Rem } from '@/types/domain'
+import type { HighlightColor } from '@/types/domain'
 
 function findAncestorRemId(props: NodeViewProps): string | null {
   const pos = props.getPos()
@@ -276,8 +274,78 @@ export function CardDelimiterView(props: NodeViewProps) {
 }
 
 export function WikiLinkView(props: NodeViewProps) {
-  const host = useEditorBlockHost()
+  const host = useEditorHost()
+  const targetId =
+    typeof props.node.attrs.targetId === 'string' && props.node.attrs.targetId
+      ? props.node.attrs.targetId
+      : null
   const title = String(props.node.attrs.title ?? '').trim()
+  const alias =
+    typeof props.node.attrs.alias === 'string' && props.node.attrs.alias.trim()
+      ? props.node.attrs.alias.trim()
+      : null
+
+  const target = useMemo(
+    () =>
+      resolveWikiLink(host.allRems, {
+        targetId,
+        title,
+        alias,
+        raw: '',
+      }),
+    [host.allRems, targetId, title, alias],
+  )
+
+  const liveTitle = target ? target.content.trim() : title
+  const displayText = alias || liveTitle || 'Untitled'
+  const isMissingTarget = Boolean(targetId && !target)
+
+  const btnRef = useRef<HTMLButtonElement | null>(null)
+  const [previewAnchor, setPreviewAnchor] = useState<DOMRect | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  useEffect(() => clearTimers, [])
+
+  const scheduleOpen = () => {
+    if (!target) return
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    if (previewAnchor || openTimerRef.current !== null) return
+    openTimerRef.current = window.setTimeout(() => {
+      openTimerRef.current = null
+      if (btnRef.current) {
+        setPreviewAnchor(btnRef.current.getBoundingClientRect())
+      }
+    }, 250)
+  }
+
+  const scheduleClose = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null
+      setPreviewAnchor(null)
+    }, 150)
+  }
 
   return (
     <NodeViewWrapper
@@ -285,9 +353,16 @@ export function WikiLinkView(props: NodeViewProps) {
       className="inline mx-0.5 align-baseline select-none"
     >
       <button
+        ref={btnRef}
         type="button"
         contentEditable={false}
-        title={`Open [[${title}]]`}
+        title={
+          isMissingTarget
+            ? `Missing note (${title || targetId})`
+            : `Open [[${liveTitle}]]`
+        }
+        onMouseEnter={scheduleOpen}
+        onMouseLeave={scheduleClose}
         onMouseDown={(e) => {
           e.preventDefault()
           e.stopPropagation()
@@ -295,15 +370,49 @@ export function WikiLinkView(props: NodeViewProps) {
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          if (title) host.onOpenReference(title)
+          clearTimers()
+          setPreviewAnchor(null)
+          if (target) {
+            host.onOpenReference({ targetId: target.id, title: target.content })
+          } else if (title) {
+            host.onOpenReference({ targetId, title })
+          }
         }}
         className={cn(
-          'inline rounded px-1.5 py-0.5 bg-sky-500/15 text-sky-500 dark:text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 font-medium transition-colors cursor-pointer text-[0.95em]',
+          'inline rounded px-1.5 py-0.5 font-medium transition-colors cursor-pointer text-[0.95em]',
+          isMissingTarget
+            ? 'border border-dashed border-muted-foreground/45 bg-muted/40 text-muted-foreground hover:bg-muted/70'
+            : 'bg-sky-500/15 text-sky-500 dark:text-sky-400 hover:bg-sky-500/25 border border-sky-500/30',
           props.selected && 'ring-2 ring-sky-400/60',
         )}
       >
-        {title || 'Untitled'}
+        {displayText}
       </button>
+
+      {previewAnchor && target && (
+        <WikiLinkHoverPreview
+          target={target}
+          allRems={host.allRems}
+          cardsByRem={host.cardsByRem}
+          anchorRect={previewAnchor}
+          onMouseEnter={scheduleOpen}
+          onMouseLeave={scheduleClose}
+          onOpen={() => {
+            clearTimers()
+            setPreviewAnchor(null)
+            host.onOpenReference({ targetId: target.id, title: target.content })
+          }}
+          onOpenInSplit={
+            host.onOpenInSplit
+              ? (id) => {
+                  clearTimers()
+                  setPreviewAnchor(null)
+                  host.onOpenInSplit?.(id)
+                }
+              : undefined
+          }
+        />
+      )}
     </NodeViewWrapper>
   )
 }
@@ -349,74 +458,19 @@ export function BulletTodoView(props: NodeViewProps) {
   )
 }
 
-function PortalPreviewTree({
-  childrenByParent,
-  parentId,
-  depth = 0,
-  visited = new Set<string>(),
-}: {
-  childrenByParent: Map<string | null, Rem[]>
-  parentId: string
-  depth?: number
-  visited?: Set<string>
-}) {
-  const children = (childrenByParent.get(parentId) ?? []).filter(
-    (r) => r.type === 'bullet' || r.type === 'portal',
-  )
-  if (children.length === 0) return null
-
-  return (
-    <div className={depth > 0 ? 'rem-portal-group border-l border-border/60' : ''}>
-      {children.map((child) => {
-        if (child.type === 'portal') {
-          if (child.portalTargetId && visited.has(child.portalTargetId)) {
-            return (
-              <div
-                key={child.id}
-                className="text-xs italic text-muted-foreground py-0.5"
-              >
-                Nested embed cycle hidden
-              </div>
-            )
-          }
-          return null
-        }
-        return (
-          <div key={child.id} className="py-0.5">
-            <div className="flex items-start gap-2 text-sm">
-              <span className="mt-2 size-1.5 rounded-full bg-foreground/60 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <FormattedText
-                  text={child.content || 'Empty bullet'}
-                  interactive={false}
-                />
-              </div>
-            </div>
-            {!child.collapsed && (
-              <PortalPreviewTree
-                childrenByParent={childrenByParent}
-                parentId={child.id}
-                depth={depth + 1}
-                visited={visited}
-              />
-            )}
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 export function PortalBlockView(props: NodeViewProps) {
   const host = useEditorHost()
   const remId = findAncestorRemId(props)
+  const portalRem = useMemo(
+    () =>
+      remId
+        ? host.allRems.find((r) => r.id === remId && r.deletedAt === null) ?? null
+        : null,
+    [host.allRems, remId],
+  )
   const targetId = String(props.node.attrs.targetId ?? '')
   const target = host.allRems.find(
     (r) => r.id === targetId && r.deletedAt === null,
-  )
-  const childrenByParent = useMemo(
-    () => (target ? buildSortedActiveChildrenMap(host.allRems) : null),
-    [host.allRems, target],
   )
 
   if (!target) {
@@ -438,36 +492,11 @@ export function PortalBlockView(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper contentEditable={false} className="my-1.5 select-none">
-      <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => host.onZoomRem(target.id)}
-            className="inline-flex items-center gap-1.5 font-medium text-sky-500 dark:text-sky-400 hover:underline cursor-pointer truncate"
-          >
-            <Link2 className="size-3.5 shrink-0" />
-            <span className="truncate">
-              Embed · {target.content || 'Untitled'}
-            </span>
-            <ArrowUpRight className="size-3 shrink-0" />
-          </button>
-          <button
-            type="button"
-            title="Remove embed"
-            onClick={() => remId && host.onRemovePortal(remId)}
-            className="p-1.5 sm:p-1 rounded text-muted-foreground hover:text-destructive cursor-pointer"
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-        {childrenByParent && (
-          <PortalPreviewTree
-            childrenByParent={childrenByParent}
-            parentId={target.id}
-            visited={new Set([target.id])}
-          />
-        )}
-      </div>
+      <LivePortalView
+        portalRem={portalRem}
+        target={target}
+        onRemovePortal={() => remId && host.onRemovePortal(remId)}
+      />
     </NodeViewWrapper>
   )
 }

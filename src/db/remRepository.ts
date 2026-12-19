@@ -23,9 +23,14 @@ import type { ParsedOutlineLine } from '@/lib/pasteParser'
 import type { FlattenedTipTapRem } from '@/lib/tiptapCodec'
 import {
   extractTags,
-  extractWikiLinkTitles,
+  getAllWikiLinksFromRem,
   resolveRemByTitle,
+  resolveWikiLink,
 } from '@/lib/referenceParser'
+import {
+  resolveTemplatePlaceholders,
+  type TemplateBulletSpec,
+} from '@/lib/templates'
 import {
   canMoveSidebarRem,
   computeSidebarDropOrderKey,
@@ -306,33 +311,18 @@ export async function syncRefsForRem(remId: string): Promise<void> {
   await db.remRefs.where('sourceRemId').equals(remId).delete()
   if (!rem || rem.deletedAt !== null || rem.type === 'portal') return
 
-  const titleList = [...extractWikiLinkTitles(rem.content)]
-  if (rem.table) {
-    for (const row of rem.table.rows) {
-      if (row.label) {
-        for (const t of extractWikiLinkTitles(row.label)) {
-          titleList.push(t)
-        }
-      }
-      for (const col of rem.table.columns) {
-        const val = row.cells[col.id]?.value ?? ''
-        if (!val) continue
-        for (const t of extractWikiLinkTitles(val)) {
-          titleList.push(t)
-        }
-      }
-    }
-  }
-  const titles = [...new Set(titleList)]
-  if (titles.length === 0) return
+  const links = getAllWikiLinksFromRem(rem)
+  if (links.length === 0) return
 
   const allRems = await db.rems.filter((r) => r.deletedAt === null).toArray()
   const now = Date.now()
   const refs: RemReference[] = []
+  const seenTargetIds = new Set<string>()
 
-  for (const title of titles) {
-    const target = resolveRemByTitle(allRems, title)
-    if (target && target.id !== remId) {
+  for (const link of links) {
+    const target = resolveWikiLink(allRems, link)
+    if (target && target.id !== remId && !seenTargetIds.has(target.id)) {
+      seenTargetIds.add(target.id)
       refs.push({
         id: newId(),
         sourceRemId: remId,
@@ -2127,4 +2117,154 @@ export async function applyCardDoctorProposal(params: {
   }
 
   return { createdRems, updatedRemId: targetRem.id }
+}
+
+export async function updateRemAliases(
+  remId: string,
+  aliases: string[],
+): Promise<void> {
+  const seen = new Set<string>()
+  const normalized: string[] = []
+  for (const raw of aliases) {
+    const trimmed = raw.trim()
+    const key = trimmed.toLowerCase()
+    if (!trimmed || seen.has(key)) continue
+    seen.add(key)
+    normalized.push(trimmed)
+  }
+  await db.rems.update(remId, {
+    aliases: normalized,
+    updatedHlc: nextHlc(),
+  })
+}
+
+export async function setRemHideExtraDetail(
+  remId: string,
+  hide: boolean,
+): Promise<void> {
+  await db.rems.update(remId, {
+    hideExtraDetail: hide,
+    updatedHlc: nextHlc(),
+  })
+}
+
+export async function setRemIsTemplate(
+  remId: string,
+  isTemplate: boolean,
+): Promise<void> {
+  await db.rems.update(remId, {
+    isTemplate,
+    updatedHlc: nextHlc(),
+  })
+}
+
+export async function updatePortalConfig(
+  portalRemId: string,
+  patch: { hiddenChildIds?: string[]; includeInStudy?: boolean },
+): Promise<void> {
+  const updates: Partial<Rem> = { updatedHlc: nextHlc() }
+  if (patch.hiddenChildIds !== undefined) {
+    updates.portalHiddenChildIds = [...new Set(patch.hiddenChildIds)]
+  }
+  if (patch.includeInStudy !== undefined) {
+    updates.portalIncludeInStudy = patch.includeInStudy
+  }
+  await db.rems.update(portalRemId, updates)
+}
+
+export async function insertTemplateAtRem(
+  parentId: string,
+  afterRemId: string | null,
+  items: TemplateBulletSpec[],
+): Promise<string[]> {
+  if (items.length === 0) return []
+  const now = Date.now()
+  const hlc = nextHlc()
+  const existingSiblings = sortRems(
+    await db.rems
+      .where('parentId')
+      .equals(parentId)
+      .filter((r) => r.deletedAt === null)
+      .toArray(),
+  )
+
+  let prevKey: string | null = null
+  let nextKey: string | null = null
+  if (afterRemId) {
+    const idx = existingSiblings.findIndex((r) => r.id === afterRemId)
+    if (idx !== -1) {
+      prevKey = existingSiblings[idx]!.orderKey
+      nextKey = existingSiblings[idx + 1]?.orderKey ?? null
+    } else {
+      prevKey = existingSiblings.at(-1)?.orderKey ?? null
+    }
+  } else {
+    prevKey = existingSiblings.at(-1)?.orderKey ?? null
+  }
+
+  const toInsert: Rem[] = []
+  const topIds: string[] = []
+
+  function addTree(
+    specs: TemplateBulletSpec[],
+    targetParentId: string,
+    startPrevKey: string | null,
+    endNextKey: string | null,
+    isTopLevel: boolean,
+  ) {
+    let curPrev = startPrevKey
+    for (const spec of specs) {
+      const orderKey = computeKeyBetween(curPrev, endNextKey)
+      curPrev = orderKey
+      const id = newId()
+      const content = resolveTemplatePlaceholders(spec.content)
+      toInsert.push({
+        id,
+        parentId: targetParentId,
+        orderKey,
+        type: 'bullet',
+        content,
+        portalTargetId: null,
+        isPinned: false,
+        collapsed: false,
+        tags: extractTags(content),
+        createdAt: now,
+        updatedHlc: hlc,
+        deletedAt: null,
+      })
+      if (isTopLevel) topIds.push(id)
+      if (spec.children?.length) {
+        addTree(spec.children, id, null, null, false)
+      }
+    }
+  }
+
+  addTree(items, parentId, prevKey, nextKey, true)
+  if (toInsert.length === 0) return []
+
+  await db.rems.bulkAdd(toInsert)
+  await Promise.all(toInsert.map((r) => syncCardsForRem(r.id)))
+  return topIds
+}
+
+export async function createDocumentFromTemplate(
+  parentId: string | null,
+  title: string,
+  items: TemplateBulletSpec[],
+): Promise<Rem> {
+  const doc = await createRem({
+    parentId,
+    type: 'document',
+    content: resolveTemplatePlaceholders(title.trim() || 'Untitled Document'),
+  })
+  if (items.length > 0) {
+    await insertTemplateAtRem(doc.id, null, items)
+  } else {
+    await createRem({
+      parentId: doc.id,
+      type: 'bullet',
+      content: '',
+    })
+  }
+  return doc
 }

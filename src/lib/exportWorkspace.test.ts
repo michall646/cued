@@ -161,4 +161,22 @@ describe('exportWorkspace', () => {
       '# Science\n\n# Cells\n\n- ATP\n\n---\n\n# Physics\n\n- F=ma',
     )
   })
+
+  it('resolves ID-backed wiki links to live titles in Markdown export', () => {
+    const target = makeRem({
+      id: 'doc-target',
+      type: 'document',
+      content: 'Myocardial Infarction',
+    })
+    const doc = makeRem({ id: 'd1', type: 'document', content: 'Cardiology' })
+    const b1 = makeRem({
+      id: 'b1',
+      parentId: 'd1',
+      orderKey: 'a0',
+      content: 'Treat [[rem:doc-target|Old Title|MI]] promptly',
+    })
+
+    const md = exportRemTreeToMarkdown([target, doc, b1], doc)
+    expect(md).toBe('# Cardiology\n\n- Treat [[Myocardial Infarction|MI]] promptly')
+  })
 })

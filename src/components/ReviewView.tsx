@@ -12,17 +12,24 @@ import {
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Eye,
   EyeOff,
+  Flag,
   Keyboard,
   Lightbulb,
   ListOrdered,
+  ListTree,
   Loader2,
+  Mic,
+  MicOff,
   Pencil,
   Plus,
   Scale,
   Shuffle,
+  SkipForward,
   Sparkles,
   Stethoscope,
   Undo2,
@@ -38,6 +45,7 @@ import { LocalImage } from '@/components/LocalImage'
 import { MathFormula } from '@/components/MathFormula'
 import { PomodoroWidget } from '@/components/PomodoroWidget'
 import { RemIcon } from '@/components/RemIcon'
+import { ReviewContextPeek } from '@/components/ReviewContextPeek'
 import { StructuredCardList } from '@/components/StructuredCardList'
 import { TableFlashcardView } from '@/components/TableFlashcardView'
 import { TutorDrawer } from '@/components/TutorDrawer'
@@ -49,6 +57,7 @@ import {
   getLogicalDayStartMs,
   getRemIdsForTag,
   recordCardReview,
+  setCardsFlaggedByIds,
   undoCardReview,
 } from '@/db/cardRepository'
 import { db } from '@/db/database'
@@ -79,6 +88,7 @@ import {
 import { isTypeInAnswerCorrect } from '@/lib/examEngine'
 import { useBuriedCardIds } from '@/lib/buriedCards'
 import { extractCardDelimiter, parseClozeCards } from '@/lib/cardParser'
+import { collectExtraCardDetails } from '@/lib/extraCardDetail'
 import { previewCardRatings, type RatingValue } from '@/lib/fsrsEngine'
 import {
   collectWaitingLearningEntries,
@@ -119,6 +129,7 @@ import {
   newId,
 } from '@/lib/tree'
 import type { PomodoroController } from '@/lib/usePomodoro'
+import { useVoiceInput, type UseVoiceInputReturn } from '@/lib/useVoiceInput'
 import { cn } from '@/lib/utils'
 import type {
   Card,
@@ -243,6 +254,94 @@ function CardFormattedBody({
   return <FormattedText text={display} interactive={false} />
 }
 
+function formatVoiceSeconds(seconds: number): string {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins}:${String(secs).padStart(2, '0')}`
+}
+
+function VoiceStatusBanner({ voiceInput }: { voiceInput: UseVoiceInputReturn }) {
+  if (!voiceInput.isListening && !voiceInput.isTranscribing && !voiceInput.error) {
+    return null
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 px-1.5 text-[11px]">
+      {voiceInput.isTranscribing ? (
+        <span
+          data-testid="review-voice-transcribing"
+          className="inline-flex items-center gap-1.5 text-primary truncate"
+        >
+          <Loader2 className="size-3 animate-spin shrink-0" />
+          <span className="truncate">
+            Transcribing with {voiceInput.engineLabel}...
+          </span>
+        </span>
+      ) : voiceInput.isListening ? (
+        <span
+          data-testid="review-voice-interim"
+          className="inline-flex items-center gap-1.5 text-primary truncate"
+        >
+          <span className="size-2 rounded-full bg-destructive animate-pulse shrink-0" />
+          <span className="truncate">
+            {voiceInput.activeEngine === 'ai'
+              ? `Recording ${formatVoiceSeconds(voiceInput.recordingSeconds)} · Click Stop to transcribe (${voiceInput.engineLabel})`
+              : voiceInput.interimTranscript || 'Listening...'}
+          </span>
+        </span>
+      ) : (
+        <span className="text-destructive truncate">{voiceInput.error}</span>
+      )}
+    </div>
+  )
+}
+
+function VoiceMicButton({
+  voiceInput,
+  disabled = false,
+}: {
+  voiceInput: UseVoiceInputReturn
+  disabled?: boolean
+}) {
+  return (
+    <Button
+      type="button"
+      variant={voiceInput.isListening ? 'destructive' : 'ghost'}
+      size="sm"
+      data-testid="review-voice-input-btn"
+      disabled={!voiceInput.isSupported || voiceInput.isTranscribing || disabled}
+      aria-pressed={voiceInput.isListening}
+      title={
+        !voiceInput.isSupported
+          ? 'Voice input is not supported in this browser'
+          : voiceInput.isTranscribing
+            ? `Transcribing with ${voiceInput.engineLabel}...`
+            : voiceInput.isListening
+              ? voiceInput.activeEngine === 'ai'
+                ? 'Stop recording and transcribe'
+                : 'Stop voice input'
+              : `Dictate answer (${voiceInput.engineLabel})`
+      }
+      onClick={voiceInput.toggle}
+      className="h-8 sm:h-7 px-2 text-xs gap-1"
+    >
+      {voiceInput.isTranscribing ? (
+        <Loader2 className="size-3 animate-spin" />
+      ) : voiceInput.isListening ? (
+        <MicOff className="size-3" />
+      ) : (
+        <Mic className="size-3" />
+      )}
+      <span className="sr-only sm:not-sr-only">
+        {voiceInput.isTranscribing
+          ? 'Transcribing'
+          : voiceInput.isListening
+            ? 'Stop'
+            : 'Speak'}
+      </span>
+    </Button>
+  )
+}
+
 const TYPE_ANSWER_STORAGE_KEY = 'opencard-review-type-answer'
 
 function loadTypeAnswerMode(): boolean {
@@ -262,6 +361,8 @@ interface ReviewViewProps {
   settings: AppSettings
   scopeRemId: string | null
   scopeTag?: string | null
+  customCardIds?: string[] | null
+  customScopeLabel?: string | null
   focusedExamPlan?: ExamPlan | null
   initialCram?: boolean
   initialOrder?: ReviewOrder
@@ -288,6 +389,8 @@ export const ReviewView = memo(function ReviewView({
   settings,
   scopeRemId,
   scopeTag = null,
+  customCardIds = null,
+  customScopeLabel = null,
   focusedExamPlan = null,
   initialCram = false,
   initialOrder,
@@ -330,12 +433,24 @@ export const ReviewView = memo(function ReviewView({
     settings.scheduler.dayStartHour,
   )
   const [cramDoneIds, setCramDoneIds] = useState<Set<string>>(() => new Set())
+  const [skipCounts, setSkipCounts] = useState<Record<string, number>>({})
   const [sessionRequeue, setSessionRequeue] = useState<RequeueEntry[]>([])
   const [studyWaitingIds, setStudyWaitingIds] = useState<Set<string>>(
     () => new Set(),
   )
   const [revealed, setRevealed] = useState(false)
+  const [contextPeekOpen, setContextPeekOpen] = useState(false)
+  const [extraDetailOpen, setExtraDetailOpen] = useState(true)
+  const [flagNoteCardId, setFlagNoteCardId] = useState<string | null>(null)
+  const [flagNoteDraft, setFlagNoteDraft] = useState('')
   const [orderedRevealCount, setOrderedRevealCount] = useState(0)
+  const [selectedMissedIds, setSelectedMissedIds] = useState<Set<string>>(
+    () => new Set(),
+  )
+  const [focusMissedOnlyOverride, setFocusMissedOnlyOverride] = useState<{
+    key: number
+    value: boolean
+  } | null>(null)
   const [peekAllMasks, setPeekAllMasks] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editDraft, setEditDraft] = useState('')
@@ -381,6 +496,12 @@ export const ReviewView = memo(function ReviewView({
   const [judgingAnswer, setJudgingAnswer] = useState(false)
   const [judgeResult, setJudgeResult] = useState<SemanticGradeResult | null>(null)
   const judgeAbortRef = useRef<AbortController | null>(null)
+
+  const handleVoiceFinalTranscript = useCallback((transcript: string) => {
+    setTypedAnswer((prev) =>
+      prev.trim() ? `${prev.trim()} ${transcript}` : transcript,
+    )
+  }, [])
 
   useEffect(() => {
     if (scopeStudy.sources.typeAnswerMode.kind !== 'global') return
@@ -487,6 +608,13 @@ export const ReviewView = memo(function ReviewView({
   )
 
   const inScopeActiveCards = useMemo(() => {
+    if (customCardIds != null) {
+      const customSet = new Set(customCardIds)
+      return allCards.filter(
+        (c) => c.deletedAt === null && !c.suspended && customSet.has(c.id),
+      )
+    }
+
     if (focusedExamPlan) {
       return getExamPlanCards(
         allRems,
@@ -497,7 +625,11 @@ export const ReviewView = memo(function ReviewView({
 
     let allowedRemIds: Set<string> | null = null
     if (scopeRemId) {
-      allowedRemIds = new Set(collectSubtreeIds(allRems, scopeRemId))
+      allowedRemIds = new Set(
+        collectSubtreeIds(allRems, scopeRemId, undefined, {
+          includeStudyPortals: true,
+        }),
+      )
     }
     if (scopeTag) {
       const tagAllowedIds = getRemIdsForTag(allRems, scopeTag)
@@ -517,7 +649,7 @@ export const ReviewView = memo(function ReviewView({
         !disabledRemIds.has(c.remId) &&
         (!allowedRemIds || allowedRemIds.has(c.remId)),
     )
-  }, [focusedExamPlan, allRems, allCards, scopeRemId, scopeTag, disabledRemIds])
+  }, [customCardIds, focusedExamPlan, allRems, allCards, scopeRemId, scopeTag, disabledRemIds])
 
   const buriedInScopeIds = useMemo(() => {
     if (buriedIds.size === 0) return []
@@ -532,6 +664,7 @@ export const ReviewView = memo(function ReviewView({
       allCards,
       scopeRemId,
       scopeTag,
+      customCardIds,
       activeExamPlans,
       focusedExamPlan,
       cramMode,
@@ -549,13 +682,20 @@ export const ReviewView = memo(function ReviewView({
       shuffleSeed: sessionSeed,
       now: renderNow,
     })
-    return cramMode ? base.filter((c) => !cramDoneIds.has(c.id)) : base
+    const filtered = cramMode
+      ? base.filter((c) => !cramDoneIds.has(c.id))
+      : base
+    if (Object.keys(skipCounts).length === 0) return filtered
+    return [...filtered].sort(
+      (a, b) => (skipCounts[a.id] ?? 0) - (skipCounts[b.id] ?? 0),
+    )
   }, [
     allRems,
     allCards,
     reviewLogs,
     scopeRemId,
     scopeTag,
+    customCardIds,
     activeExamPlans,
     focusedExamPlan,
     cramMode,
@@ -570,6 +710,7 @@ export const ReviewView = memo(function ReviewView({
     buriedIds,
     requeueIdSet,
     cramDoneIds,
+    skipCounts,
     renderNow,
   ])
 
@@ -741,6 +882,22 @@ export const ReviewView = memo(function ReviewView({
     [currentCard, allRems, aiConfig, remById],
   )
 
+  const voiceContextHint = useMemo(() => {
+    if (!currentCard?.prompt) return ''
+    return stripBlockPrefix(currentCard.prompt)
+      .replace(/\{\{c?\d*[:]*([^}]*)\}\}/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 200)
+  }, [currentCard])
+
+  const voiceInput = useVoiceInput({
+    language: settings.language,
+    aiConfig: currentCardAi.config,
+    contextHint: voiceContextHint,
+    onFinalTranscript: handleVoiceFinalTranscript,
+  })
+
   const breadcrumbs = useMemo(
     () => (currentCard ? buildBreadcrumbs(allRems, currentCard.remId) : []),
     [allRems, currentCard],
@@ -879,6 +1036,96 @@ export const ReviewView = memo(function ReviewView({
     return parseStructuredItems(currentCard.items, text).length
   }, [currentCard])
 
+  const multilineAnalysis = useMemo(() => {
+    const isForwardMultiline =
+      currentCard?.cardType === 'multiline' &&
+      currentCard.direction === 'forward'
+    if (!currentCard || !isForwardMultiline) {
+      return {
+        isForwardMultiline: false,
+        items: [] as StructuredCardItem[],
+        validPrevMissedIds: new Set<string>(),
+        canFocusMissedOnly: false,
+      }
+    }
+    const items = parseStructuredItems(currentCard.items, currentCard.answer)
+    const itemIdSet = new Set(items.map((item) => item.remId))
+    const validPrevMissedIds = new Set(
+      (currentCard.missedItemIds ?? []).filter((id) => itemIdSet.has(id)),
+    )
+    const canFocusMissedOnly =
+      validPrevMissedIds.size > 0 && validPrevMissedIds.size < items.length
+    return {
+      isForwardMultiline: true,
+      items,
+      validPrevMissedIds,
+      canFocusMissedOnly,
+    }
+  }, [currentCard])
+
+  const activeFocusMissedOnly =
+    multilineAnalysis.canFocusMissedOnly &&
+    (focusMissedOnlyOverride?.key === cardStepKey
+      ? focusMissedOnlyOverride.value
+      : true)
+
+  const recalledContextIds = useMemo(() => {
+    if (!activeFocusMissedOnly) return undefined
+    const set = new Set<string>()
+    for (const item of multilineAnalysis.items) {
+      if (!multilineAnalysis.validPrevMissedIds.has(item.remId)) {
+        set.add(item.remId)
+      }
+    }
+    return set
+  }, [activeFocusMissedOnly, multilineAnalysis])
+
+  const targetMultilineItems = useMemo(() => {
+    if (!activeFocusMissedOnly) return multilineAnalysis.items
+    return multilineAnalysis.items.filter((item) =>
+      multilineAnalysis.validPrevMissedIds.has(item.remId),
+    )
+  }, [activeFocusMissedOnly, multilineAnalysis])
+
+  const previouslyMissedIdSet = useMemo(
+    () =>
+      multilineAnalysis.validPrevMissedIds.size > 0
+        ? multilineAnalysis.validPrevMissedIds
+        : undefined,
+    [multilineAnalysis],
+  )
+
+  const handleToggleMissedItem = useCallback((remId: string) => {
+    setSelectedMissedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(remId)) {
+        next.delete(remId)
+      } else {
+        next.add(remId)
+      }
+      return next
+    })
+  }, [])
+
+  const handleClearMissedItems = useCallback(() => {
+    setSelectedMissedIds(new Set())
+  }, [])
+
+  const extraDetails = useMemo(
+    () =>
+      currentCard
+        ? collectExtraCardDetails(allRems, currentCard.remId, currentCard.cardType)
+        : [],
+    [allRems, currentCard],
+  )
+
+  const currentCardIdForDraft = currentCard?.id ?? null
+  const currentCardFlagNote = currentCard?.flagNote ?? ''
+  if (currentCardIdForDraft !== flagNoteCardId) {
+    setFlagNoteCardId(currentCardIdForDraft)
+    setFlagNoteDraft(currentCardFlagNote)
+  }
+
   const supportsStepReveal =
     currentCard?.cardType === 'ordered_list' &&
     currentCard.direction === 'forward' &&
@@ -887,11 +1134,16 @@ export const ReviewView = memo(function ReviewView({
   const advance = useCallback(() => {
     judgeAbortRef.current?.abort()
     judgeAbortRef.current = null
+    voiceInput.cancel()
     setPinnedCard(null)
     setLockedCardId(null)
     setRenderNow(Date.now())
     setRevealed(false)
+    setContextPeekOpen(false)
+    setExtraDetailOpen(true)
     setOrderedRevealCount(0)
+    setSelectedMissedIds(new Set())
+    setFocusMissedOnlyOverride(null)
     setPeekAllMasks(false)
     setEditing(false)
     setChildDrafts([])
@@ -905,24 +1157,26 @@ export const ReviewView = memo(function ReviewView({
     setJudgingAnswer(false)
     setJudgeResult(null)
     setCardStepKey((k) => k + 1)
-  }, [])
+  }, [voiceInput])
 
   const revealAnswer = useCallback(() => {
     judgeAbortRef.current?.abort()
     judgeAbortRef.current = null
+    voiceInput.cancel()
     setJudgingAnswer(false)
     if (orderedTotalSteps > 0) {
       setOrderedRevealCount(orderedTotalSteps)
     }
     setRevealed(true)
     setLiveAnnouncement('Answer revealed')
-  }, [orderedTotalSteps])
+  }, [orderedTotalSteps, voiceInput])
 
   const handleToggleSessionOrder = useCallback(() => {
     const nextOrder: ReviewOrder =
       sessionOrder === 'random' ? 'document_order' : 'random'
     judgeAbortRef.current?.abort()
     judgeAbortRef.current = null
+    voiceInput.cancel()
     setSessionOrder(nextOrder)
     if (nextOrder === 'random') {
       let nextSeed = newId()
@@ -936,6 +1190,7 @@ export const ReviewView = memo(function ReviewView({
             allCards,
             scopeRemId,
             scopeTag,
+            customCardIds,
             activeExamPlans,
             focusedExamPlan,
             cramMode,
@@ -974,7 +1229,11 @@ export const ReviewView = memo(function ReviewView({
     setLockedCardId(null)
     setRenderNow(Date.now())
     setRevealed(false)
+    setContextPeekOpen(false)
+    setExtraDetailOpen(true)
     setOrderedRevealCount(0)
+    setSelectedMissedIds(new Set())
+    setFocusMissedOnlyOverride(null)
     setPeekAllMasks(false)
     setEditing(false)
     setTypedAnswer('')
@@ -989,12 +1248,14 @@ export const ReviewView = memo(function ReviewView({
     )
   }, [
     sessionOrder,
+    voiceInput,
     queue,
     currentCard?.id,
     allRems,
     allCards,
     scopeRemId,
     scopeTag,
+    customCardIds,
     activeExamPlans,
     focusedExamPlan,
     cramMode,
@@ -1015,15 +1276,17 @@ export const ReviewView = memo(function ReviewView({
     if (!currentCard) return
     const trimmed = typedAnswer.trim()
     if (!trimmed) return
+    voiceInput.stop()
     setSubmittedAnswer(trimmed)
     setJudgeResult(null)
     revealAnswer()
-  }, [currentCard, typedAnswer, revealAnswer])
+  }, [currentCard, typedAnswer, voiceInput, revealAnswer])
 
   const handleCheckTypedAnswer = useCallback(async () => {
     if (!currentCard || !aiConfigured || judgingAnswer) return
     const trimmed = typedAnswer.trim()
     if (!trimmed) return
+    voiceInput.stop()
 
     judgeAbortRef.current?.abort()
     const controller = new AbortController()
@@ -1031,13 +1294,32 @@ export const ReviewView = memo(function ReviewView({
     setJudgingAnswer(true)
 
     try {
+      const isMultilineTarget =
+        multilineAnalysis.isForwardMultiline && targetMultilineItems.length > 0
+      const alreadyRecalledItems =
+        isMultilineTarget && activeFocusMissedOnly
+          ? multilineAnalysis.items.filter(
+              (item) => !multilineAnalysis.validPrevMissedIds.has(item.remId),
+            )
+          : undefined
+      const effectiveExpectedAnswer = isMultilineTarget
+        ? targetMultilineItems.map((item) => item.text).join('\n')
+        : currentCard.answer
+
       const result = await gradeTypeInAnswerWithAi(
         {
           prompt: currentCard.prompt,
-          expectedAnswer: currentCard.answer,
+          expectedAnswer: effectiveExpectedAnswer,
           userAnswer: trimmed,
           card: currentCard,
           allRems,
+          ...(isMultilineTarget
+            ? {
+                expectedItems: targetMultilineItems,
+                alreadyRecalledItems,
+                isUnorderedList: true,
+              }
+            : {}),
           config: currentCardAi.config,
           appLanguage: settings.language,
           customInstructions: currentCardAi.customInstructions,
@@ -1047,11 +1329,18 @@ export const ReviewView = memo(function ReviewView({
       if (!mountedRef.current) return
       setSubmittedAnswer(trimmed)
       setJudgeResult(result)
+      if (isMultilineTarget && result.missedItemIds) {
+        setSelectedMissedIds(new Set(result.missedItemIds))
+      }
       revealAnswer()
       setLiveAnnouncement(`AI verdict: ${result.verdict}`)
     } catch (err) {
       if (!isAbortError(err) && mountedRef.current) {
-        const localCorrect = isTypeInAnswerCorrect(trimmed, currentCard.answer)
+        const localExpected =
+          multilineAnalysis.isForwardMultiline && targetMultilineItems.length > 0
+            ? targetMultilineItems.map((item) => item.text).join('\n')
+            : currentCard.answer
+        const localCorrect = isTypeInAnswerCorrect(trimmed, localExpected)
         setSubmittedAnswer(trimmed)
         setJudgeResult({
           verdict: localCorrect ? 'correct' : 'incorrect',
@@ -1075,11 +1364,49 @@ export const ReviewView = memo(function ReviewView({
     judgingAnswer,
     typedAnswer,
     allRems,
+    multilineAnalysis,
+    targetMultilineItems,
+    activeFocusMissedOnly,
     currentCardAi.config,
     currentCardAi.customInstructions,
     settings.language,
+    voiceInput,
     revealAnswer,
   ])
+
+  const handleSkipCard = useCallback(() => {
+    if (!currentCard || cardTransitionRef.current || viewExitingRef.current) {
+      return
+    }
+    const isInMainQueue = queue.some((c) => c.id === currentCard.id)
+    if (!isInMainQueue || queue.length <= 1) {
+      showToast('No other cards in queue to skip to')
+      return
+    }
+    setSkipCounts((prev) => ({
+      ...prev,
+      [currentCard.id]: (prev[currentCard.id] ?? 0) + 1,
+    }))
+    advance()
+    showToast('Skipped to end of session')
+  }, [currentCard, queue, advance, showToast])
+
+  const handleToggleFlag = useCallback(async () => {
+    if (!currentCard) return
+    const nextFlagged = !currentCard.flagged
+    await setCardsFlaggedByIds([currentCard.id], nextFlagged)
+    showToast(nextFlagged ? 'Flagged for Edit Later' : 'Flag removed')
+  }, [currentCard, showToast])
+
+  const handleSaveFlagNote = useCallback(async () => {
+    if (!currentCard) return
+    await setCardsFlaggedByIds(
+      [currentCard.id],
+      true,
+      flagNoteDraft.trim() || null,
+    )
+    showToast('Edit Later note saved')
+  }, [currentCard, flagNoteDraft, showToast])
 
   const revealNextOrderedStep = useCallback(() => {
     if (!supportsStepReveal) {
@@ -1119,6 +1446,27 @@ export const ReviewView = memo(function ReviewView({
       const now = Date.now()
 
       try {
+        let nextMissedItemIds: string[] | undefined
+        if (
+          ratedCard.cardType === 'multiline' &&
+          ratedCard.direction === 'forward'
+        ) {
+          const allItems = parseStructuredItems(
+            ratedCard.items,
+            ratedCard.answer,
+          )
+          if (selectedMissedIds.size > 0) {
+            nextMissedItemIds =
+              selectedMissedIds.size >= allItems.length
+                ? []
+                : Array.from(selectedMissedIds)
+          } else if (rating === 1 && activeFocusMissedOnly) {
+            nextMissedItemIds = Array.from(multilineAnalysis.validPrevMissedIds)
+          } else {
+            nextMissedItemIds = []
+          }
+        }
+
         const [{ updatedCard, reviewLogId, becameLeech }] = await Promise.all([
           recordCardReview(
             ratedCard,
@@ -1131,6 +1479,7 @@ export const ReviewView = memo(function ReviewView({
             {
               trackingEnabled: settings.stats.trackingEnabled,
               trackResponseTime: settings.stats.trackResponseTime,
+              missedItemIds: nextMissedItemIds,
             },
           ),
           waitExitDelay(),
@@ -1221,6 +1570,9 @@ export const ReviewView = memo(function ReviewView({
       pomodoro,
       showToast,
       waitExitDelay,
+      selectedMissedIds,
+      activeFocusMissedOnly,
+      multilineAnalysis,
     ],
   )
 
@@ -1318,6 +1670,8 @@ export const ReviewView = memo(function ReviewView({
       setLockedCardId(null)
       setRenderNow(Date.now())
       setRevealed(false)
+      setContextPeekOpen(false)
+      setExtraDetailOpen(true)
       setOrderedRevealCount(0)
       setPeekAllMasks(false)
       setEditing(false)
@@ -1369,6 +1723,8 @@ export const ReviewView = memo(function ReviewView({
     setRenderNow(Date.now())
     setRevealed(false)
     setOrderedRevealCount(0)
+    setSelectedMissedIds(new Set())
+    setFocusMissedOnlyOverride(null)
     setPeekAllMasks(false)
     setEditing(false)
     setTypedAnswer('')
@@ -1585,9 +1941,27 @@ export const ReviewView = memo(function ReviewView({
         return
       }
 
-      if (e.key.toLowerCase() === 'e') {
+      if (e.key.toLowerCase() === 'e' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault()
         openInPlaceEditor()
+        return
+      }
+
+      if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        void handleToggleFlag()
+        return
+      }
+
+      if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setContextPeekOpen((prev) => !prev)
+        return
+      }
+
+      if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        handleSkipCard()
         return
       }
 
@@ -1655,6 +2029,8 @@ export const ReviewView = memo(function ReviewView({
     handleRequestExit,
     handleGoBack,
     handleBury,
+    handleToggleFlag,
+    handleSkipCard,
     handleRate,
     handleOpenHint,
     openInPlaceEditor,
@@ -1663,12 +2039,13 @@ export const ReviewView = memo(function ReviewView({
   ])
 
   const scopeTitle = useMemo(() => {
+    if (customScopeLabel) return customScopeLabel
     if (focusedExamPlan) return `Exam Prep: ${focusedExamPlan.title}`
     if (scopeTag) return `#${scopeTag.replace(/^#/, '')}`
     if (!scopeRemId) return 'All Due Cards'
     const rem = allRems.find((r) => r.id === scopeRemId)
     return (rem ? stripBlockPrefix(rem.content) : '') || 'Selected Scope'
-  }, [focusedExamPlan, scopeTag, allRems, scopeRemId])
+  }, [customScopeLabel, focusedExamPlan, scopeTag, allRems, scopeRemId])
 
   const dueRequeueCount = useMemo(
     () =>
@@ -1696,7 +2073,9 @@ export const ReviewView = memo(function ReviewView({
     totalSessionCount > 0
       ? Math.min(100, Math.round((reviewedCount / totalSessionCount) * 100))
       : 100
-  const isScopedSession = Boolean(scopeRemId || scopeTag || focusedExamPlan || cramMode)
+  const isScopedSession = Boolean(
+    customCardIds != null || scopeRemId || scopeTag || focusedExamPlan || cramMode,
+  )
 
   return (
     <div
@@ -2111,6 +2490,38 @@ export const ReviewView = memo(function ReviewView({
                         </Button>
                       )}
                     <Button
+                      variant={contextPeekOpen ? 'secondary' : 'ghost'}
+                      size="icon"
+                      data-testid="review-context-peek-btn"
+                      aria-pressed={contextPeekOpen}
+                      className="size-7 sm:size-8"
+                      aria-label="Peek surrounding context (C)"
+                      title="Peek surrounding context (C)"
+                      onClick={() => setContextPeekOpen((prev) => !prev)}
+                    >
+                      <ListTree className="size-3.5" />
+                    </Button>
+                    <Button
+                      variant={currentCard.flagged ? 'secondary' : 'ghost'}
+                      size="icon"
+                      data-testid="review-flag-btn"
+                      aria-pressed={Boolean(currentCard.flagged)}
+                      className={cn(
+                        'size-7 sm:size-8',
+                        currentCard.flagged && 'text-amber-600 dark:text-amber-400',
+                      )}
+                      aria-label="Flag card for Edit Later (F)"
+                      title="Flag card for Edit Later (F)"
+                      onClick={() => void handleToggleFlag()}
+                    >
+                      <Flag
+                        className={cn(
+                          'size-3.5',
+                          currentCard.flagged && 'fill-current',
+                        )}
+                      />
+                    </Button>
+                    <Button
                       variant="ghost"
                       size="icon"
                       className="size-7 sm:size-8"
@@ -2131,6 +2542,17 @@ export const ReviewView = memo(function ReviewView({
                     <Button
                       variant="ghost"
                       size="icon"
+                      data-testid="review-skip-btn"
+                      className="size-7 sm:size-8"
+                      aria-label="Skip to end of session (S)"
+                      title="Skip to end of session (S)"
+                      onClick={handleSkipCard}
+                    >
+                      <SkipForward className="size-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="size-7 sm:size-8"
                       aria-label="Hide card until tomorrow (B)"
                       title="Hide card until tomorrow (B)"
@@ -2142,7 +2564,45 @@ export const ReviewView = memo(function ReviewView({
                 </div>
 
                 {/* Edit in place or Scrollable Card Prompt/Answer */}
-                <div className="sm:max-h-[min(62dvh,540px)] sm:overflow-y-auto p-1 -m-1">
+                <div className="sm:max-h-[min(62dvh,540px)] sm:overflow-y-auto p-1 -m-1 space-y-3">
+                {!editing && currentCard.flagged && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void handleSaveFlagNote()
+                    }}
+                    className="flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 text-xs"
+                  >
+                    <Flag className="size-3.5 text-amber-600 dark:text-amber-400 fill-current shrink-0" />
+                    <input
+                      type="text"
+                      data-testid="review-flag-note-input"
+                      value={flagNoteDraft}
+                      onChange={(e) => setFlagNoteDraft(e.target.value)}
+                      placeholder="Edit later note (optional)..."
+                      aria-label="Edit later note"
+                      className="flex-1 min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                    />
+                    {flagNoteDraft !== (currentCard.flagNote ?? '') && (
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 px-2 text-[11px]"
+                      >
+                        Save
+                      </Button>
+                    )}
+                  </form>
+                )}
+                {!editing && contextPeekOpen && (
+                  <ReviewContextPeek
+                    allRems={allRems}
+                    remId={currentCard.remId}
+                    revealed={revealed}
+                    onOpenRem={onOpenRem}
+                  />
+                )}
                 {editing ? (
                   currentCard.cardType === 'table' && currentCard.tableMeta ? (
                     <div className="space-y-3">
@@ -2399,10 +2859,40 @@ export const ReviewView = memo(function ReviewView({
                             </div>
                             {isChildCardType(currentCard.cardType) &&
                               structuredItemCount > 0 && (
-                                <div className="inline-flex items-center rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                  {currentCard.cardType === 'ordered_list'
-                                    ? `Ordered sequence · ${orderedTotalSteps} steps`
-                                    : `Multiline · ${structuredItemCount} ${structuredItemCount === 1 ? 'item' : 'items'}`}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <div className="inline-flex items-center rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                    {currentCard.cardType === 'ordered_list'
+                                      ? `Ordered sequence · ${orderedTotalSteps} steps`
+                                      : `Multiline · ${structuredItemCount} ${structuredItemCount === 1 ? 'item' : 'items'}`}
+                                  </div>
+                                  {multilineAnalysis.canFocusMissedOnly && (
+                                    <button
+                                      type="button"
+                                      data-testid="review-missed-focus-toggle"
+                                      aria-pressed={activeFocusMissedOnly}
+                                      onClick={() =>
+                                        setFocusMissedOnlyOverride({
+                                          key: cardStepKey,
+                                          value: !activeFocusMissedOnly,
+                                        })
+                                      }
+                                      className={cn(
+                                        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                                        activeFocusMissedOnly
+                                          ? 'border-amber-500/45 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15'
+                                          : 'bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-accent/50',
+                                      )}
+                                      title={
+                                        activeFocusMissedOnly
+                                          ? 'Focusing only items missed last time — click to test all items'
+                                          : 'Showing all items — click to focus only previously missed items'
+                                      }
+                                    >
+                                      {activeFocusMissedOnly
+                                        ? `Focus: ${multilineAnalysis.validPrevMissedIds.size} missed`
+                                        : `All ${multilineAnalysis.items.length} items`}
+                                    </button>
+                                  )}
                                 </div>
                               )}
                           </div>
@@ -2440,16 +2930,28 @@ export const ReviewView = memo(function ReviewView({
                           structuredItemCount > 0 && (
                             <div
                               className={cn(
-                                'border-l-2 pl-3.5 pt-0.5 text-base sm:text-lg text-foreground/90 leading-relaxed',
+                                'border-l-2 pl-3.5 pt-0.5 space-y-2 text-base sm:text-lg text-foreground/90 leading-relaxed',
                                 cardColorCfg?.leftBorderClass ?? 'border-primary/20',
                               )}
                             >
+                              {activeFocusMissedOnly && (
+                                <div
+                                  data-testid="review-missed-focus-hint"
+                                  className="text-[11px] font-medium text-amber-700 dark:text-amber-300"
+                                >
+                                  Recall the {multilineAnalysis.validPrevMissedIds.size} hidden{' '}
+                                  {multilineAnalysis.validPrevMissedIds.size === 1
+                                    ? 'item'
+                                    : 'items'}{' '}
+                                  missed last time
+                                </div>
+                              )}
                               <StructuredCardList
                                 items={currentCard.items}
                                 fallbackText={currentCard.answer}
                                 variant="multiline"
                                 hiddenPreview
-                                checkable
+                                recalledContextIds={recalledContextIds}
                                 accentColor={currentNoteColor}
                               />
                             </div>
@@ -2470,6 +2972,40 @@ export const ReviewView = memo(function ReviewView({
                                 fallbackText={currentCard.answer}
                                 variant={currentCard.cardType}
                                 checkable={currentCard.cardType === 'multiline'}
+                                selectionMode="missed"
+                                missedItemIds={
+                                  currentCard.cardType === 'multiline'
+                                    ? selectedMissedIds
+                                    : undefined
+                                }
+                                onToggleMissedItem={
+                                  currentCard.cardType === 'multiline'
+                                    ? handleToggleMissedItem
+                                    : undefined
+                                }
+                                onClearMissedItems={
+                                  currentCard.cardType === 'multiline'
+                                    ? handleClearMissedItems
+                                    : undefined
+                                }
+                                recalledContextIds={
+                                  currentCard.cardType === 'multiline'
+                                    ? recalledContextIds
+                                    : undefined
+                                }
+                                previouslyMissedIds={
+                                  currentCard.cardType === 'multiline'
+                                    ? previouslyMissedIdSet
+                                    : undefined
+                                }
+                                statusHint={
+                                  currentCard.cardType === 'multiline' &&
+                                  selectedMissedIds.size > 0 &&
+                                  selectedMissedIds.size <
+                                    multilineAnalysis.items.length
+                                    ? 'Focused next review'
+                                    : undefined
+                                }
                                 accentColor={currentNoteColor}
                               />
                             </div>
@@ -2483,6 +3019,37 @@ export const ReviewView = memo(function ReviewView({
                           )
                         )}
                       </>
+                    )}
+
+                    {revealed && extraDetails.length > 0 && (
+                      <div
+                        data-testid="review-extra-detail"
+                        className="border-t pt-3.5 space-y-2 study-reveal-enter"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setExtraDetailOpen((prev) => !prev)}
+                          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                        >
+                          {extraDetailOpen ? (
+                            <ChevronDown className="size-3.5" />
+                          ) : (
+                            <ChevronRight className="size-3.5" />
+                          )}
+                          <span>Extra Detail ({extraDetails.length})</span>
+                        </button>
+                        {extraDetailOpen && (
+                          <div className="rounded-lg border border-border/70 bg-muted/25 px-3 py-2.5 text-sm text-foreground/90">
+                            <StructuredCardList
+                              items={extraDetails}
+                              fallbackText=""
+                              variant="multiline"
+                              compact
+                              accentColor={currentNoteColor}
+                            />
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {revealed && submittedAnswer && !judgeResult && (
@@ -2694,11 +3261,16 @@ export const ReviewView = memo(function ReviewView({
                             e.currentTarget.blur()
                           }
                         }}
-                        placeholder="Type your answer for AI Judge..."
+                        placeholder="Type or speak your answer for AI Judge..."
                         className="w-full resize-none bg-transparent px-1.5 py-1 text-base sm:text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
                       />
+                      <VoiceStatusBanner voiceInput={voiceInput} />
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t">
                         <div className="flex flex-wrap items-center gap-1">
+                          <VoiceMicButton
+                            voiceInput={voiceInput}
+                            disabled={judgingAnswer}
+                          />
                           <Button
                             type="button"
                             variant="secondary"
@@ -2706,7 +3278,10 @@ export const ReviewView = memo(function ReviewView({
                             data-testid="review-ai-judge-toggle"
                             aria-pressed={true}
                             title="Switch back to Show Answer (J)"
-                            onClick={() => setTypeAnswerMode(false)}
+                            onClick={() => {
+                              voiceInput.cancel()
+                              setTypeAnswerMode(false)
+                            }}
                             className="h-8 sm:h-7 px-2 text-xs gap-1"
                           >
                             <Scale className="size-3 text-primary" />
@@ -2783,16 +3358,21 @@ export const ReviewView = memo(function ReviewView({
                             e.currentTarget.blur()
                           }
                         }}
-                        placeholder="Type your answer..."
+                        placeholder="Type or speak your answer..."
                         className="w-full bg-transparent px-1.5 py-1 text-base sm:text-sm outline-none placeholder:text-muted-foreground"
                       />
+                      <VoiceStatusBanner voiceInput={voiceInput} />
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t">
                         <div className="flex flex-wrap items-center gap-1">
+                          <VoiceMicButton voiceInput={voiceInput} />
                           <Button
                             type="button"
                             variant="secondary"
                             size="sm"
-                            onClick={() => setLocalTypeMode(false)}
+                            onClick={() => {
+                              voiceInput.cancel()
+                              setLocalTypeMode(false)
+                            }}
                             className="h-8 sm:h-7 px-2 text-xs gap-1"
                           >
                             <Keyboard className="size-3" />
@@ -2926,11 +3506,23 @@ export const ReviewView = memo(function ReviewView({
                   <div className="grid grid-cols-4 gap-1.5 sm:gap-2 study-reveal-enter">
                     {ratingOptions.map((opt) => {
                       const style = RATING_STYLES[opt.rating]
-                      const isSuggested =
+                      const isAiSuggested =
                         judgeResult !== null &&
                         suggestedRatingForSemanticVerdict(
                           judgeResult.verdict,
                         ) === opt.rating
+                      const manualSuggestedRating =
+                        judgeResult === null &&
+                        multilineAnalysis.isForwardMultiline &&
+                        selectedMissedIds.size > 0
+                          ? selectedMissedIds.size /
+                              Math.max(1, targetMultilineItems.length) >=
+                            0.5
+                            ? 1
+                            : 2
+                          : null
+                      const isSuggested =
+                        isAiSuggested || manualSuggestedRating === opt.rating
                       return (
                         <button
                           key={opt.rating}
@@ -2961,7 +3553,9 @@ export const ReviewView = memo(function ReviewView({
                             {isSuggested && (
                               <>
                                 <span className="sr-only"> · Suggested</span>
-                                <span className="hidden sm:inline"> · ↵ Enter</span>
+                                {isAiSuggested && (
+                                  <span className="hidden sm:inline"> · ↵ Enter</span>
+                                )}
                               </>
                             )}
                           </span>
@@ -2971,7 +3565,16 @@ export const ReviewView = memo(function ReviewView({
                   </div>
                 )}
 
-                <div className="hidden sm:flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
+                <div className="hidden sm:flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                  <span>
+                    <kbd className="rounded border px-1">F</kbd> Flag
+                  </span>
+                  <span>
+                    <kbd className="rounded border px-1">C</kbd> Context
+                  </span>
+                  <span>
+                    <kbd className="rounded border px-1">S</kbd> Skip
+                  </span>
                   <span>
                     <kbd className="rounded border px-1">B</kbd> Hide card
                   </span>

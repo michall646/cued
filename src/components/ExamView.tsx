@@ -26,6 +26,7 @@ import { StructuredCardList } from '@/components/StructuredCardList'
 import { TableFlashcardView } from '@/components/TableFlashcardView'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ExamForecastChart } from '@/components/ExamForecastChart'
 import { ScopePicker } from '@/components/ScopePicker'
 import {
@@ -653,40 +654,26 @@ export const ExamView = memo(function ExamView({
             <span className="text-sm font-medium">Exam Mode</span>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Exam mode sections"
-            className="grid grid-cols-2 sm:flex flex-1 sm:flex-initial items-center rounded-md border bg-muted/50 p-0.5 gap-0.5 text-xs min-w-0"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'scheduler'}
-              onClick={() => setTab('scheduler')}
-              className={cn(
-                'rounded px-2.5 py-1.5 sm:py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer text-center',
-                tab === 'scheduler'
-                  ? 'bg-primary text-primary-foreground font-medium shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-              )}
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList
+              size="sm"
+              aria-label="Exam mode sections"
+              className="grid grid-cols-2 sm:flex flex-1 sm:flex-initial items-center rounded-md text-xs min-w-0"
             >
-              Exam Scheduler
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'quiz'}
-              onClick={() => setTab('quiz')}
-              className={cn(
-                'rounded px-2.5 py-1.5 sm:py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer text-center',
-                tab === 'quiz'
-                  ? 'bg-primary text-primary-foreground font-medium shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50',
-              )}
-            >
-              Practice Quiz
-            </button>
-          </div>
+              <TabsTrigger
+                value="scheduler"
+                className="rounded py-1.5 sm:py-1 whitespace-nowrap shrink-0 text-center"
+              >
+                Exam Scheduler
+              </TabsTrigger>
+              <TabsTrigger
+                value="quiz"
+                className="rounded py-1.5 sm:py-1 whitespace-nowrap shrink-0 text-center"
+              >
+                Practice Quiz
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -1631,7 +1618,6 @@ export const ExamView = memo(function ExamView({
                           fallbackText={currentItem.expectedAnswer}
                           variant="multiline"
                           hiddenPreview
-                          checkable
                           accentColor={currentItemNoteColor}
                         />
                       </div>

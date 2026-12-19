@@ -478,4 +478,51 @@ describe('contextBuilder', () => {
     expect(selCtx.estimatedTokens).toBe(0)
     expect(selCtx.text).not.toContain('Secret')
   })
+
+  it('includes Previously Missed Items for multiline cards without spoiling hidden items in preview', () => {
+    const doc = makeRem({ id: 'd1', type: 'document', content: 'Biochem' })
+    const cardRem = makeRem({
+      id: 'b1',
+      parentId: 'd1',
+      content: 'Fat-soluble vitamins :::',
+      orderKey: 'a0',
+    })
+    const card = makeCard({
+      id: 'c1',
+      remId: 'b1',
+      cardType: 'multiline',
+      prompt: 'Fat-soluble vitamins',
+      answer: 'Vitamin A\nVitamin D\nVitamin K',
+      items: [
+        { remId: 'i1', text: 'Vitamin A', depth: 0 },
+        { remId: 'i2', text: 'Vitamin D', depth: 0 },
+        { remId: 'i3', text: 'Vitamin K', depth: 0 },
+      ],
+      missedItemIds: ['i3'],
+    })
+
+    const hiddenCtx = buildCardContext({
+      card,
+      allRems: [doc, cardRem],
+      remRefs: [],
+      examPlans: [],
+      now: Date.now(),
+      hideAnswerInPreview: true,
+    })
+    expect(hiddenCtx.text).toContain('Previously Missed Items (1')
+    expect(hiddenCtx.text).toContain('Vitamin K')
+    expect(hiddenCtx.previewText).not.toContain('Previously Missed Items')
+
+    const revealedCtx = buildCardContext({
+      card,
+      allRems: [doc, cardRem],
+      remRefs: [],
+      examPlans: [],
+      now: Date.now(),
+      hideAnswerInPreview: false,
+    })
+    expect(revealedCtx.text).toContain(
+      'Previously Missed Items (focus review/explanations on these): Vitamin K',
+    )
+  })
 })

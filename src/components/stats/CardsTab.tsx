@@ -2,7 +2,9 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   Ban,
+  BookOpen,
   CheckCircle2,
+  Flag,
   Layers,
   RotateCcw,
   Search,
@@ -16,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   resetCardsProgress,
+  setCardsFlaggedByIds,
   setCardsSuspendedByIds,
 } from '@/db/cardRepository'
 import { isLeechCard } from '@/lib/ai/cardGen'
@@ -39,9 +42,17 @@ export interface CardsTabProps {
   settings: AppSettings
   now: number
   onOpenRem: (remId: string) => void
+  onStudyCustomCards?: (cardIds: string[], label: string) => void
 }
 
-type CardFilterKind = 'all' | 'due' | 'new' | 'leeches' | 'suspended' | 'disabled'
+type CardFilterKind =
+  | 'all'
+  | 'due'
+  | 'new'
+  | 'flagged'
+  | 'leeches'
+  | 'suspended'
+  | 'disabled'
 
 const PAGE_SIZE = 50
 
@@ -52,6 +63,7 @@ export function CardsTab({
   settings,
   now,
   onOpenRem,
+  onStudyCustomCards,
 }: CardsTabProps) {
   const aiConfigured = useIsAiConfigured()
   const [filterKind, setFilterKind] = useState<CardFilterKind>('all')
@@ -120,6 +132,7 @@ export function CardsTab({
   const counts = useMemo(() => {
     let due = 0
     let fresh = 0
+    let flagged = 0
     let leeches = 0
     let suspended = 0
     let disabled = 0
@@ -127,6 +140,9 @@ export function CardsTab({
       const isDeckDisabled = disabledRemIds.has(c.remId)
       if (isDeckDisabled) {
         disabled += 1
+      }
+      if (c.flagged) {
+        flagged += 1
       }
       if (c.suspended) {
         suspended += 1
@@ -143,6 +159,7 @@ export function CardsTab({
       all: activeCards.length,
       due,
       new: fresh,
+      flagged,
       leeches,
       suspended,
       disabled,
@@ -174,6 +191,8 @@ export function CardsTab({
         ) {
           return false
         }
+      } else if (effectiveFilterKind === 'flagged') {
+        if (!card.flagged) return false
       } else if (effectiveFilterKind === 'leeches') {
         const threshold = getCardLeechThreshold(card)
         if (threshold <= 0 || card.lapses < threshold) {
@@ -219,6 +238,17 @@ export function CardsTab({
     const valid = new Set(filteredCards.map((c) => c.id))
     return [...selectedIds].filter((id) => valid.has(id))
   }, [selectedIds, filteredCards])
+
+  const filteredStudiableIds = useMemo(
+    () => filteredCards.filter((c) => !c.suspended).map((c) => c.id),
+    [filteredCards],
+  )
+  const selectedStudiableIds = useMemo(() => {
+    const activeSet = new Set(activeSelectedIds)
+    return filteredCards
+      .filter((c) => activeSet.has(c.id) && !c.suspended)
+      .map((c) => c.id)
+  }, [activeSelectedIds, filteredCards])
 
   function toggleSelect(cardId: string) {
     setSelectedIds((prev) => {
@@ -266,6 +296,7 @@ export function CardsTab({
     { id: 'all', label: 'All', count: counts.all },
     { id: 'due', label: 'Due', count: counts.due },
     { id: 'new', label: 'New', count: counts.new },
+    { id: 'flagged', label: 'Flagged', count: counts.flagged },
     { id: 'leeches', label: 'Leeches', count: counts.leeches },
     { id: 'suspended', label: 'Suspended', count: counts.suspended },
     ...(counts.disabled > 0
@@ -299,6 +330,7 @@ export function CardsTab({
         </div>
       )}
       {/* Filter Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {filterPills.map((pill) => (
           <button
@@ -329,6 +361,27 @@ export function CardsTab({
             </span>
           </button>
         ))}
+      </div>
+      {onStudyCustomCards && filteredStudiableIds.length > 0 && (
+        <Button
+          type="button"
+          size="sm"
+          data-testid="cards-study-filtered-btn"
+          className="h-8 sm:h-7 px-3 text-xs gap-1.5 shrink-0"
+          onClick={() => {
+            const label =
+              effectiveFilterKind === 'flagged'
+                ? 'Flagged Cards'
+                : effectiveFilterKind === 'all'
+                  ? 'Filtered Cards'
+                  : `Filtered (${effectiveFilterKind})`
+            onStudyCustomCards(filteredStudiableIds, label)
+          }}
+        >
+          <BookOpen className="size-3.5" />
+          <span>Study Filtered ({filteredStudiableIds.length})</span>
+        </Button>
+      )}
       </div>
 
       {/* Search & Deck Filter */}
@@ -373,6 +426,49 @@ export function CardsTab({
             {activeSelectedIds.length} selected
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
+            {onStudyCustomCards && selectedStudiableIds.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                data-testid="cards-study-selected-btn"
+                className="h-8 sm:h-7 px-2.5 text-xs gap-1"
+                onClick={() =>
+                  onStudyCustomCards(
+                    selectedStudiableIds,
+                    `Selected (${selectedStudiableIds.length})`,
+                  )
+                }
+              >
+                <BookOpen className="size-3" />
+                <span>Study Selected ({selectedStudiableIds.length})</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 sm:h-7 px-2.5 text-xs gap-1"
+              onClick={async () => {
+                await setCardsFlaggedByIds(activeSelectedIds, true)
+                setSelectedIds(new Set())
+              }}
+            >
+              <Flag className="size-3" />
+              <span>Flag</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 sm:h-7 px-2.5 text-xs gap-1"
+              onClick={async () => {
+                await setCardsFlaggedByIds(activeSelectedIds, false)
+                setSelectedIds(new Set())
+              }}
+            >
+              <Flag className="size-3" />
+              <span>Unflag</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -539,7 +635,19 @@ export function CardsTab({
                             Leech
                           </span>
                         )}
+                        {card.flagged && (
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                            <Flag className="size-2.5 fill-current" />
+                            <span>Flagged</span>
+                          </span>
+                        )}
                       </div>
+
+                      {card.flagged && card.flagNote && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300 truncate">
+                          Note: {card.flagNote}
+                        </p>
+                      )}
 
                       <p className="text-xs text-muted-foreground/85 truncate">
                         <FormattedText
@@ -605,6 +713,29 @@ export function CardsTab({
                           <Stethoscope className="size-3.5" />
                         </Button>
                       )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          'size-8 sm:size-7',
+                          card.flagged
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-muted-foreground/70 group-hover:text-muted-foreground hover:text-foreground',
+                        )}
+                        title={card.flagged ? 'Remove flag' : 'Flag for Edit Later'}
+                        aria-label={card.flagged ? 'Remove flag' : 'Flag card'}
+                        onClick={() =>
+                          void setCardsFlaggedByIds([card.id], !card.flagged)
+                        }
+                      >
+                        <Flag
+                          className={cn(
+                            'size-3.5',
+                            card.flagged && 'fill-current',
+                          )}
+                        />
+                      </Button>
                       <Button
                         type="button"
                         variant="ghost"

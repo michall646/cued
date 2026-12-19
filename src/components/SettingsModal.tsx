@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Cloud,
   Database,
+  LayoutTemplate,
   Palette,
   Search,
   Sparkles,
@@ -21,6 +22,7 @@ import { EditorSettingsTab } from '@/components/EditorSettingsTab'
 import { SchedulerSettingsTab } from '@/components/SchedulerSettingsTab'
 import { DataSettingsTab } from '@/components/settings/DataSettingsTab'
 import { GeneralSettingsTab } from '@/components/settings/GeneralSettingsTab'
+import { TemplatesSettingsTab } from '@/components/settings/TemplatesSettingsTab'
 import { StatsSettingsTab } from '@/components/StatsSettingsTab'
 import { SyncSettingsPanel } from '@/components/SyncSettingsPanel'
 import { Button } from '@/components/ui/button'
@@ -98,6 +100,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'appearance', label: 'Appearance', icon: Palette },
       { id: 'editor', label: 'Editor & Reading', icon: Type },
+      { id: 'templates', label: 'Templates', icon: LayoutTemplate },
     ],
   },
   {
@@ -121,6 +124,7 @@ const TAB_DESCRIPTIONS: Record<SettingsTabId, string> = {
   general: 'Profile, language, PWA install tips, and onboarding guides.',
   appearance: 'Color mode, themes, token customization, and CSS snippets.',
   editor: 'Fonts, typography scale, density, and outliner controls.',
+  templates: 'Create, edit, and manage reusable note templates.',
   scheduler: 'FSRS retention targets, daily limits, queue order, and steps.',
   stats: 'Activity tracking, privacy controls, and study goals.',
   syncing: 'GitHub BYOS, cloud folder linking, and snapshot merge.',
@@ -379,10 +383,15 @@ export function SettingsModal({
     LOCALE_OPTIONS.find((l) => l.code === settings.language)?.nativeName ??
     settings.language.toUpperCase()
 
+  const savedTemplatesCount = allRems.filter(
+    (r) => r.deletedAt === null && r.isTemplate,
+  ).length
+
   const mobileSubtitles: Record<SettingsTabId, string> = {
     general: `${settings.profile.displayName || 'Student'} · ${localeLabel}`,
     appearance: `${settings.appearance.theme === 'system' ? 'System' : settings.appearance.theme === 'dark' ? 'Dark' : 'Light'} · ${activeTheme.name}`,
     editor: `${settings.appearance.density} · ${settings.appearance.editorMaxWidthPx === 0 ? 'Full' : `${settings.appearance.editorMaxWidthPx}px`}`,
+    templates: `${savedTemplatesCount} saved · Built-in`,
     scheduler: `${Math.round(settings.scheduler.requestRetention * 100)}% retention`,
     stats: settings.stats.trackingEnabled
       ? `${settings.profile.dailyCardGoal} cards/day`
@@ -397,30 +406,65 @@ export function SettingsModal({
     data: 'Export, import & shortcuts',
   }
 
-  function renderStatusDot(id: SettingsTabId) {
+  function renderStatusDot(id: SettingsTabId, active = false) {
     if (id === 'syncing') {
       if (syncStatus === 'error') {
-        return <span className="size-2 rounded-full bg-destructive shrink-0" />
+        return (
+          <span
+            className={cn(
+              'size-2 rounded-full bg-destructive shrink-0',
+              active && 'md:ring-2 md:ring-primary-foreground/80',
+            )}
+          />
+        )
       }
       if (syncStatus === 'synced') {
-        return <span className="size-2 rounded-full bg-success shrink-0" />
+        return (
+          <span
+            className={cn(
+              'size-2 rounded-full bg-success shrink-0',
+              active && 'md:ring-2 md:ring-primary-foreground/80',
+            )}
+          />
+        )
       }
       if (
         syncStatus === 'pending' ||
         syncStatus === 'offline' ||
         syncStatus === 'unlinked'
       ) {
-        return <span className="size-2 rounded-full bg-warning shrink-0" />
+        return (
+          <span
+            className={cn(
+              'size-2 rounded-full bg-warning shrink-0',
+              active && 'md:ring-2 md:ring-primary-foreground/80',
+            )}
+          />
+        )
       }
     }
     if (id === 'ai' && aiConfigured) {
-      return <span className="size-2 rounded-full bg-success shrink-0" />
+      return (
+        <span
+          className={cn(
+            'size-2 rounded-full bg-success shrink-0',
+            active && 'md:ring-2 md:ring-primary-foreground/80',
+          )}
+        />
+      )
     }
     if (
       id === 'appearance' &&
       (settings.appearance.snippetsSafeMode || urlSafeMode)
     ) {
-      return <span className="size-2 rounded-full bg-warning shrink-0" />
+      return (
+        <span
+          className={cn(
+            'size-2 rounded-full bg-warning shrink-0',
+            active && 'md:ring-2 md:ring-primary-foreground/80',
+          )}
+        />
+      )
     }
     return null
   }
@@ -549,11 +593,12 @@ export function SettingsModal({
                     {group.items.map((item) => {
                       const Icon = item.icon
                       const active = tab === item.id
-                      const statusDot = renderStatusDot(item.id)
+                      const statusDot = renderStatusDot(item.id, active)
                       return (
                         <button
                           key={item.id}
                           type="button"
+                          aria-current={active ? 'page' : undefined}
                           data-settings-nav={item.id}
                           onClick={() =>
                             attemptNavigation({ kind: 'tab', tab: item.id })
@@ -561,12 +606,19 @@ export function SettingsModal({
                           className={cn(
                             'w-full flex items-center justify-between gap-3 px-3 md:px-2.5 py-3 md:py-2 md:rounded-md text-left transition-colors cursor-pointer',
                             active
-                              ? 'md:bg-accent md:text-accent-foreground'
-                              : 'text-foreground md:text-muted-foreground md:hover:bg-accent/60 md:hover:text-foreground',
+                              ? 'md:bg-primary md:text-primary-foreground md:font-medium md:shadow-xs'
+                              : 'text-foreground md:text-muted-foreground md:hover:bg-accent/70 md:hover:text-foreground',
                           )}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon className="size-4 md:size-3.5 shrink-0 text-muted-foreground" />
+                            <Icon
+                              className={cn(
+                                'size-4 md:size-3.5 shrink-0',
+                                active
+                                  ? 'text-muted-foreground md:text-primary-foreground'
+                                  : 'text-muted-foreground',
+                              )}
+                            />
                             <div className="min-w-0">
                               <div className="text-xs font-medium truncate">
                                 {item.label}
@@ -736,6 +788,15 @@ export function SettingsModal({
                       appearance: nextAppearance,
                     })
                   }
+                  highlightedSettingId={highlightedSettingId}
+                />
+              )}
+
+              {tab === 'templates' && (
+                <TemplatesSettingsTab
+                  allRems={allRems}
+                  onSelectRem={onSelectRem}
+                  onClose={() => attemptNavigation({ kind: 'close' })}
                   highlightedSettingId={highlightedSettingId}
                 />
               )}

@@ -9,6 +9,7 @@ import {
 } from 'react'
 import {
   BookOpen,
+  Columns2,
   GraduationCap,
   Menu,
   Moon,
@@ -51,6 +52,7 @@ import { Sidebar } from '@/components/Sidebar'
 import { StartupErrorScreen } from '@/components/StartupErrorScreen'
 import { SyncStatusPopover } from '@/components/SyncStatusPopover'
 import { TeachBackModal } from '@/components/TeachBackModal'
+import { TemplatePickerModal } from '@/components/TemplatePickerModal'
 import { TrashModal } from '@/components/TrashModal'
 import { Button } from '@/components/ui/button'
 import { buildStudyQueue, getScopeQueueStatus } from '@/db/cardRepository'
@@ -60,6 +62,7 @@ import {
   resetLocalDatabase,
 } from '@/db/database'
 import {
+  createDocumentFromTemplate,
   createRem,
   ensureWorkspaceSeed,
   restoreRemSubtree,
@@ -124,6 +127,7 @@ import { cn } from '@/lib/utils'
 import type { Card, Exam, ExamPlan, PomodoroLog, Rem, ReviewLog } from '@/types/domain'
 
 const ACTIVE_REM_KEY = 'opencard-active-rem'
+const SECONDARY_REM_KEY = 'opencard-secondary-rem'
 
 const EMPTY_CHECKLIST_EVALUATION: ChecklistEvaluation = {
   items: [
@@ -203,6 +207,8 @@ type ActiveView =
       sessionId: number
       scopeRemId: string | null
       scopeTag?: string | null
+      customCardIds?: string[] | null
+      customScopeLabel?: string | null
       examPlan?: ExamPlan | null
       initialCram?: boolean
       initialOrder?: ReviewOrder
@@ -294,6 +300,17 @@ export function App() {
     if (initial?.kind === 'rem') return initial.remId
     return safeLocalStorageGet(ACTIVE_REM_KEY)
   })
+  const [secondaryRemId, setSecondaryRemId] = useState<string | null>(() =>
+    safeLocalStorageGet(SECONDARY_REM_KEY),
+  )
+  const [focusedPane, setFocusedPane] = useState<'primary' | 'secondary'>(
+    'primary',
+  )
+  const [splitRatio, setSplitRatio] = useState(0.5)
+  const [templateDocTarget, setTemplateDocTarget] = useState<{
+    parentId: string | null
+  } | null>(null)
+  const splitContainerRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState<ActiveView>(() => {
     const initial =
       typeof window !== 'undefined' ? parseHashRoute(window.location.hash) : null
@@ -710,6 +727,104 @@ export function App() {
     setActiveRemId(id)
     safeLocalStorageSet(ACTIVE_REM_KEY, id)
     setView({ kind: 'editor' })
+    setFocusedPane('primary')
+  }, [])
+
+  const effectiveSecondaryRemId = useMemo(() => {
+    if (!isDesktop || view.kind !== 'editor' || !secondaryRemId) return null
+    if (secondaryRemId === activeRemId) return null
+    const found = allRems.find(
+      (r) =>
+        r.id === secondaryRemId &&
+        r.deletedAt === null &&
+        r.type !== 'folder' &&
+        r.type !== 'portal',
+    )
+    return found ? found.id : null
+  }, [isDesktop, view.kind, secondaryRemId, activeRemId, allRems])
+
+  const handleCloseSplit = useCallback(() => {
+    setSecondaryRemId(null)
+    safeLocalStorageRemove(SECONDARY_REM_KEY)
+    setFocusedPane('primary')
+  }, [])
+
+  const handleOpenInSplit = useCallback(
+    async (remId: string) => {
+      let targetId = remId
+      if (targetId === activeRemId) {
+        const otherDoc = await db.rems
+          .filter(
+            (r) =>
+              r.deletedAt === null &&
+              r.type === 'document' &&
+              r.id !== activeRemId,
+          )
+          .first()
+        if (otherDoc) {
+          targetId = otherDoc.id
+        } else {
+          const created = await createRem({
+            parentId: null,
+            type: 'document',
+            content: 'Untitled Document',
+          })
+          await createRem({
+            parentId: created.id,
+            type: 'bullet',
+            content: '',
+          })
+          targetId = created.id
+        }
+      }
+      setSecondaryRemId(targetId)
+      safeLocalStorageSet(SECONDARY_REM_KEY, targetId)
+      setView({ kind: 'editor' })
+      setFocusedPane('secondary')
+    },
+    [activeRemId],
+  )
+
+  const handleSelectSecondaryRem = useCallback(
+    (id: string) => {
+      if (id === activeRemId && effectiveSecondaryRemId) {
+        setActiveRemId(effectiveSecondaryRemId)
+        safeLocalStorageSet(ACTIVE_REM_KEY, effectiveSecondaryRemId)
+      }
+      setSecondaryRemId(id)
+      safeLocalStorageSet(SECONDARY_REM_KEY, id)
+      setFocusedPane('secondary')
+    },
+    [activeRemId, effectiveSecondaryRemId],
+  )
+
+  const handleSwapSplit = useCallback(() => {
+    if (!activeRemId || !effectiveSecondaryRemId) return
+    const prevPrimary = activeRemId
+    const prevSecondary = effectiveSecondaryRemId
+    setActiveRemId(prevSecondary)
+    safeLocalStorageSet(ACTIVE_REM_KEY, prevSecondary)
+    setSecondaryRemId(prevPrimary)
+    safeLocalStorageSet(SECONDARY_REM_KEY, prevPrimary)
+  }, [activeRemId, effectiveSecondaryRemId])
+
+  const handleStartSplitResize = useCallback((e: React.MouseEvent) => {
+    e.preventDefault()
+    const container = splitContainerRef.current
+    if (!container) return
+    const rect = container.getBoundingClientRect()
+    if (rect.width <= 0) return
+
+    function onMouseMove(ev: MouseEvent) {
+      const ratio = (ev.clientX - rect.left) / rect.width
+      setSplitRatio(Math.max(0.3, Math.min(0.7, ratio)))
+    }
+    function onMouseUp() {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
   }, [])
 
   async function handleCompleteOnboardingSetup(result: OnboardingWizardResult) {
@@ -1095,6 +1210,25 @@ export function App() {
     [handleOpenStudy],
   )
 
+  const handleStudyCustomCards = useCallback(
+    (cardIds: string[], label: string) => {
+      if (cardIds.length === 0) return
+      studySessionIdRef.current += 1
+      setView({
+        kind: 'study',
+        sessionId: studySessionIdRef.current,
+        scopeRemId: null,
+        scopeTag: null,
+        customCardIds: cardIds,
+        customScopeLabel: label,
+        examPlan: null,
+        initialCram: true,
+        returnTo: viewRef.current.kind === 'flashcards' ? 'flashcards' : 'editor',
+      })
+    },
+    [],
+  )
+
   const handleEditorStudyScope = useCallback(
     (remId: string, cram = false, order?: ReviewOrder) =>
       handleOpenStudy(remId, cram, 'editor', order),
@@ -1439,7 +1573,26 @@ export function App() {
           onRetry={handleRetryBootstrap}
           onResetDatabase={handleResetLocalDatabase}
         />
-        <PwaUpdatePrompt
+        <TemplatePickerModal
+        open={templateDocTarget !== null}
+        mode="create_doc"
+        allRems={allRems}
+        onClose={() => setTemplateDocTarget(null)}
+        onManageTemplates={() => {
+          setTemplateDocTarget(null)
+          setSettingsState({ open: true, tab: 'templates' })
+        }}
+        onSelectTemplate={(tpl, title) => {
+          const targetParentId = templateDocTarget?.parentId ?? null
+          void createDocumentFromTemplate(
+            targetParentId,
+            title || tpl.name,
+            tpl.items,
+          ).then((doc) => handleSelectRem(doc.id))
+        }}
+      />
+
+      <PwaUpdatePrompt
           visible={pwaUpdate.needRefresh}
           updating={pwaUpdate.updating}
           onReload={() => void pwaUpdate.applyUpdate()}
@@ -1465,6 +1618,7 @@ export function App() {
             isDark={isDark}
             onToggleTheme={toggleThemeQuick}
             onSelectRem={handleSelectRem}
+            onOpenInSplit={isDesktop ? (id) => void handleOpenInSplit(id) : undefined}
             onDeletedActiveRem={handleDeletedActiveRem}
             onDeletedRem={handleDeletedRem}
             onOpenFlashcards={handleOpenFlashcardsRoot}
@@ -1625,6 +1779,32 @@ export function App() {
                 <PanelLeftOpen className="size-4" />
               )}
             </Button>
+
+            {view.kind === 'editor' &&
+              activeEditorRem &&
+              activeEditorRem.type !== 'folder' && (
+                <Button
+                  type="button"
+                  variant={effectiveSecondaryRemId ? 'secondary' : 'ghost'}
+                  size="icon"
+                  data-testid="split-pane-toggle"
+                  aria-pressed={Boolean(effectiveSecondaryRemId)}
+                  aria-label="Split view"
+                  title={
+                    effectiveSecondaryRemId
+                      ? 'Close split pane'
+                      : 'Open split pane side-by-side'
+                  }
+                  onClick={() =>
+                    effectiveSecondaryRemId
+                      ? handleCloseSplit()
+                      : void handleOpenInSplit(activeEditorRem.id)
+                  }
+                  className="hidden md:inline-flex size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                >
+                  <Columns2 className="size-4" />
+                </Button>
+              )}
           </div>
 
           <div
@@ -1736,6 +1916,8 @@ export function App() {
               settings={settings}
               scopeRemId={view.scopeRemId}
               scopeTag={view.scopeTag ?? null}
+              customCardIds={view.customCardIds ?? null}
+              customScopeLabel={view.customScopeLabel ?? null}
               focusedExamPlan={view.examPlan ?? null}
               initialCram={view.initialCram ?? false}
               initialOrder={view.initialOrder}
@@ -1768,6 +1950,7 @@ export function App() {
               activeTab={view.tab}
               onTabChange={handleFlashcardsTabChange}
               onStartStudy={handleFlashcardsStartStudy}
+              onStudyCustomCards={handleStudyCustomCards}
               onStudyExamPlan={handleFlashcardsStudyExamPlan}
               onOpenQuizForScope={handleOpenQuizForScope}
               onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
@@ -1832,7 +2015,84 @@ export function App() {
             onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
             onOpenExam={handleOpenFlashcardsExams}
             onOpenRemSettings={setRemSettingsTargetId}
+            onOpenTemplateModal={(folderId) =>
+              setTemplateDocTarget({ parentId: folderId })
+            }
           />
+        ) : effectiveSecondaryRemId ? (
+          <div
+            ref={splitContainerRef}
+            data-testid="split-pane-container"
+            className="flex-1 flex min-w-0 min-h-0 overflow-hidden"
+          >
+            <div
+              style={{ width: `${splitRatio * 100}%` }}
+              className={cn(
+                'flex flex-col min-w-0 min-h-0 overflow-hidden',
+                focusedPane === 'primary' && 'ring-1 ring-inset ring-primary/25',
+              )}
+            >
+              <DocumentEditor
+                allRems={allRems}
+                allCards={allCards}
+                examPlans={examPlans}
+                reviewLogs={reviewLogs}
+                pomoLogs={pomoLogs}
+                settings={settings}
+                effectiveDensity={effectiveDensity}
+                activeRemId={activeRemId}
+                onSelectRem={handleSelectRem}
+                onStudyScope={handleEditorStudyScope}
+                onStudyExamPlan={handleStudyExamPlan}
+                onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
+                onOpenExam={handleOpenFlashcardsExams}
+                onSelectTag={handleSelectTag}
+                onOpenRemSettings={setRemSettingsTargetId}
+                onOpenInSplit={(id) => void handleOpenInSplit(id)}
+                isSplitActive
+                onCloseSplit={handleCloseSplit}
+                onFocusPane={() => setFocusedPane('primary')}
+              />
+            </div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize split panes"
+              onMouseDown={handleStartSplitResize}
+              className="w-1.5 shrink-0 bg-border/60 hover:bg-primary/50 transition-colors cursor-col-resize"
+            />
+            <div
+              style={{ width: `${(1 - splitRatio) * 100}%` }}
+              className={cn(
+                'flex flex-col min-w-0 min-h-0 overflow-hidden',
+                focusedPane === 'secondary' &&
+                  'ring-1 ring-inset ring-primary/25',
+              )}
+            >
+              <DocumentEditor
+                allRems={allRems}
+                allCards={allCards}
+                examPlans={examPlans}
+                reviewLogs={reviewLogs}
+                pomoLogs={pomoLogs}
+                settings={settings}
+                effectiveDensity={effectiveDensity}
+                activeRemId={effectiveSecondaryRemId}
+                onSelectRem={handleSelectSecondaryRem}
+                onStudyScope={handleEditorStudyScope}
+                onStudyExamPlan={handleStudyExamPlan}
+                onStartTeachBack={aiConfigured ? handleOpenTeachBack : undefined}
+                onOpenExam={handleOpenFlashcardsExams}
+                onSelectTag={handleSelectTag}
+                onOpenRemSettings={setRemSettingsTargetId}
+                isSplitActive
+                isSecondaryPane
+                onCloseSplit={handleCloseSplit}
+                onSwapSplit={handleSwapSplit}
+                onFocusPane={() => setFocusedPane('secondary')}
+              />
+            </div>
+          </div>
         ) : (
           <DocumentEditor
             allRems={allRems}
@@ -1850,6 +2110,10 @@ export function App() {
             onOpenExam={handleOpenFlashcardsExams}
             onSelectTag={handleSelectTag}
             onOpenRemSettings={setRemSettingsTargetId}
+            onOpenInSplit={
+              isDesktop ? (id) => void handleOpenInSplit(id) : undefined
+            }
+            onCloseSplit={handleCloseSplit}
           />
         )}
       </div>
@@ -1873,6 +2137,8 @@ export function App() {
         onOpenSettings={handleOpenSettingsRoot}
         onOpenSyncSettings={handleOpenSyncSettings}
         onStudyTag={handleStudyTag}
+        onStudyCustomCards={handleStudyCustomCards}
+        onNewDocFromTemplate={() => setTemplateDocTarget({ parentId: null })}
         onStartTeachBack={
           aiConfigured ? handleStartTeachBackFromPalette : undefined
         }
@@ -2072,6 +2338,25 @@ export function App() {
         syncedNoteCount={syncStats.notes}
         onComplete={handleCompleteOnboardingSetup}
         onSkip={handleSkipOnboardingSetup}
+      />
+
+      <TemplatePickerModal
+        open={templateDocTarget !== null}
+        mode="create_doc"
+        allRems={allRems}
+        onClose={() => setTemplateDocTarget(null)}
+        onManageTemplates={() => {
+          setTemplateDocTarget(null)
+          setSettingsState({ open: true, tab: 'templates' })
+        }}
+        onSelectTemplate={(tpl, title) => {
+          const targetParentId = templateDocTarget?.parentId ?? null
+          void createDocumentFromTemplate(
+            targetParentId,
+            title || tpl.name,
+            tpl.items,
+          ).then((doc) => handleSelectRem(doc.id))
+        }}
       />
 
       <PwaUpdatePrompt

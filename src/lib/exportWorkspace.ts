@@ -1,4 +1,5 @@
 import { exportReferencedMediaAssets } from '@/db/mediaRepository'
+import { resolveWikiLinksToPlainMarkdown } from '@/lib/referenceParser'
 import { tableToMarkdown } from '@/lib/tableData'
 import {
   loadActiveCssSnippets,
@@ -37,7 +38,7 @@ export function exportRemTreeToMarkdown(
         lines.push(...tableLines)
         walkBullets(child.id, depth + 1)
       } else {
-        lines.push(`${indent}- ${child.content}`)
+        lines.push(`${indent}- ${resolveWikiLinksToPlainMarkdown(child.content, byId)}`)
         walkBullets(child.id, depth + 1)
       }
     }

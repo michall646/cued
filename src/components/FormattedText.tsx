@@ -5,6 +5,11 @@ import { splitClozeAnswerAndHint } from '@/lib/cardParser'
 import { getHighlightConfig } from '@/lib/highlights'
 import { parseInlineMarkdown, type InlineNode } from '@/lib/markdownParser'
 import { cn } from '@/lib/utils'
+import type { Rem } from '@/types/domain'
+
+export type WikiLinkOpenRef =
+  | string
+  | { targetId?: string | null; title: string }
 
 interface FormattedTextProps {
   text: string
@@ -12,8 +17,9 @@ interface FormattedTextProps {
   isSuspended?: boolean
   interactive?: boolean
   compact?: boolean
+  remById?: Map<string, Rem>
   onOpenConfig?: () => void
-  onOpenReference?: (title: string) => void
+  onOpenReference?: (ref: WikiLinkOpenRef) => void
 }
 
 function renderNodes(
@@ -22,8 +28,9 @@ function renderNodes(
     isSuspended: boolean
     interactive: boolean
     compact: boolean
+    remById?: Map<string, Rem>
     onOpenConfig?: () => void
-    onOpenReference?: (title: string) => void
+    onOpenReference?: (ref: WikiLinkOpenRef) => void
   },
 ): ReactNode[] {
   return nodes.map((node, idx) => {
@@ -146,7 +153,20 @@ function renderNodes(
           </span>
         )
 
-      case 'wikilink':
+      case 'wikilink': {
+        const liveTarget =
+          node.targetId && opts.remById
+            ? opts.remById.get(node.targetId)
+            : undefined
+        const liveTitle =
+          liveTarget && liveTarget.deletedAt === null
+            ? liveTarget.content.trim()
+            : ''
+        const displayLabel =
+          node.alias || liveTitle || node.title || 'Untitled'
+        const openRef: WikiLinkOpenRef = node.targetId
+          ? { targetId: node.targetId, title: liveTitle || node.title }
+          : node.title
         if (opts.interactive && opts.onOpenReference) {
           return (
             <button
@@ -154,14 +174,14 @@ function renderNodes(
               type="button"
               data-raw-start={node.rawStart}
               data-raw-end={node.rawEnd}
-              title={`Open [[${node.title}]]`}
+              title={`Open [[${liveTitle || node.title}]]`}
               onClick={(e) => {
                 e.stopPropagation()
-                opts.onOpenReference?.(node.title)
+                opts.onOpenReference?.(openRef)
               }}
               className="inline rounded px-1 py-0.5 mx-0.5 bg-sky-500/15 text-sky-500 dark:text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 font-medium transition-colors cursor-pointer"
             >
-              {node.title}
+              {displayLabel}
             </button>
           )
         }
@@ -172,9 +192,10 @@ function renderNodes(
             data-raw-end={node.rawEnd}
             className="inline rounded px-1 py-0.5 mx-0.5 bg-sky-500/15 text-sky-500 dark:text-sky-400 border border-sky-500/30 font-medium"
           >
-            {node.title}
+            {displayLabel}
           </span>
         )
+      }
 
       case 'tag':
         return (
@@ -275,6 +296,7 @@ export function FormattedText({
   isSuspended = false,
   interactive = true,
   compact = false,
+  remById,
   onOpenConfig,
   onOpenReference,
 }: FormattedTextProps) {
@@ -285,6 +307,7 @@ export function FormattedText({
         isSuspended,
         interactive,
         compact,
+        remById,
         onOpenConfig,
         onOpenReference,
       })}
