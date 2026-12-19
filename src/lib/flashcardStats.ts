@@ -3,7 +3,7 @@ import {
   getScopeQueueStatus,
   type QueueDeferralReason,
 } from '@/db/cardRepository'
-import type { SchedulerSettings } from '@/lib/settingsStore'
+import { DEFAULT_SETTINGS, type SchedulerSettings } from '@/lib/settingsStore'
 import {
   buildActiveChildrenMap,
   collectSubtreeIds,
@@ -76,12 +76,18 @@ function formatShortDay(ms: number): string {
   })
 }
 
+function capElapsedMs(elapsedMs: number, idleCapMs: number): number {
+  if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0
+  return Math.min(elapsedMs, idleCapMs)
+}
+
 export function computeFlashcardStats(params: {
   allRems: Rem[]
   allCards: Card[]
   reviewLogs: ReviewLog[]
   activeExamPlans: ExamPlan[]
   scheduler: SchedulerSettings
+  idleCapSeconds?: number
   buriedCardIds?: Set<string>
   now?: number
 }): FlashcardStats {
@@ -89,6 +95,14 @@ export function computeFlashcardStats(params: {
   const { allRems, allCards, reviewLogs, activeExamPlans, scheduler, buriedCardIds } = params
   const dayStartHour = scheduler.dayStartHour ?? 4
   const todayStartMs = getLogicalDayStartMs(now, dayStartHour)
+  const rawIdleCapSeconds = params.idleCapSeconds ?? DEFAULT_SETTINGS.stats.idleCapSeconds
+  const idleCapMs =
+    Math.max(
+      1,
+      Number.isFinite(rawIdleCapSeconds)
+        ? rawIdleCapSeconds
+        : DEFAULT_SETTINGS.stats.idleCapSeconds,
+    ) * 1000
 
   const queueStatus = getScopeQueueStatus({
     allRems,
@@ -109,13 +123,15 @@ export function computeFlashcardStats(params: {
   const dueNewCount = queue.filter((c) => c.reps === 0).length
   const dueReviewCount = queue.length - dueNewCount
 
-  const todayLogs = reviewLogs.filter((l) => l.reviewedAt >= todayStartMs)
+  const todayLogs = reviewLogs.filter(
+    (l) => getLogicalDayStartMs(l.reviewedAt, dayStartHour) === todayStartMs,
+  )
   const reviewedToday = todayLogs.length
   const passedToday = todayLogs.filter((l) => l.rating >= 2).length
   const accuracyToday =
     reviewedToday > 0 ? Math.round((passedToday / reviewedToday) * 100) : null
   const studyMinutesToday = Math.round(
-    todayLogs.reduce((sum, l) => sum + Math.max(0, l.elapsedMs), 0) / 60_000,
+    todayLogs.reduce((sum, l) => sum + capElapsedMs(l.elapsedMs, idleCapMs), 0) / 60_000,
   )
 
   const dayCounts = new Map<number, number>()

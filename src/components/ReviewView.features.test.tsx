@@ -265,4 +265,100 @@ describe('ReviewView Phase 3 features', () => {
       root.unmount()
     })
   })
+
+  it('pauses card elapsed timer while document is hidden', async () => {
+    vi.useFakeTimers()
+    const origVisibilityDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    const setVisibility = (state: DocumentVisibilityState) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => state,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+
+    const recordSpy = vi
+      .spyOn(cardRepository, 'recordCardReview')
+      .mockImplementation(async (card) => ({
+        updatedCard: { ...card, reps: card.reps + 1, dueAt: Date.now() + 86_400_000 },
+        reviewLogId: 'log-1',
+        becameLeech: false,
+      }))
+
+    const root = createRoot(container)
+    try {
+      vi.setSystemTime(new Date('2026-06-10T10:00:00Z'))
+      setVisibility('visible')
+
+      const rems: Rem[] = [
+        makeRem({ id: 'doc-1', type: 'document', content: 'Deck' }),
+        makeRem({ id: 'b1', parentId: 'doc-1', orderKey: 'a0', content: 'Q :: A' }),
+      ]
+      const cards = [makeCard('c1', 'b1', 'Question', 'Answer')]
+
+      await act(async () => {
+        root.render(
+          <ReviewView
+            allRems={rems}
+            allCards={cards}
+            reviewLogs={[]}
+            activeExamPlans={[]}
+            settings={DEFAULT_SETTINGS}
+            scopeRemId="doc-1"
+            onExit={vi.fn()}
+          />,
+        )
+      })
+
+      // Visible for 5s
+      await act(async () => {
+        vi.advanceTimersByTime(5_000)
+      })
+
+      // Hide tab for 12 hours
+      await act(async () => {
+        setVisibility('hidden')
+        vi.advanceTimersByTime(12 * 60 * 60 * 1000)
+      })
+
+      // Return and spend 4s more
+      await act(async () => {
+        setVisibility('visible')
+        vi.advanceTimersByTime(4_000)
+      })
+
+      const showBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Show Answer'),
+      )!
+      await act(async () => {
+        showBtn.click()
+      })
+
+      const goodBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Good'),
+      )!
+      await act(async () => {
+        goodBtn.click()
+        await Promise.resolve()
+      })
+
+      expect(recordSpy).toHaveBeenCalledTimes(1)
+      const recordedElapsedMs = recordSpy.mock.calls[0][2]
+      expect(recordedElapsedMs).toBeGreaterThanOrEqual(8_500)
+      expect(recordedElapsedMs).toBeLessThanOrEqual(10_000)
+    } finally {
+      await act(async () => {
+        root.unmount()
+      })
+      if (origVisibilityDesc) {
+        Object.defineProperty(document, 'visibilityState', origVisibilityDesc)
+      } else {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          value: 'visible',
+        })
+      }
+      vi.useRealTimers()
+    }
+  })
 })
