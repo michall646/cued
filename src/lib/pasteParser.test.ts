@@ -31,4 +31,20 @@ describe('parseOutlinePaste', () => {
       { depth: 1, content: 'Subtopic 2' },
     ])
   })
+
+  it('preserves 4-state Markdown todo prefixes and normalizes * / + markers', () => {
+    const pasted = [
+      '- [ ] Plan sprint',
+      '  * [/] Draft outline',
+      '  + [x] Gather references',
+      '  - [-] Old step',
+    ].join('\n')
+
+    expect(parseOutlinePaste(pasted)).toEqual([
+      { depth: 0, content: '- [ ] Plan sprint' },
+      { depth: 1, content: '- [/] Draft outline' },
+      { depth: 1, content: '- [x] Gather references' },
+      { depth: 1, content: '- [-] Old step' },
+    ])
+  })
 })

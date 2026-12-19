@@ -307,6 +307,12 @@
   height: calc(var(--rem-p-font-size, 15px) * var(--rem-p-line-height, 1.65));
 }
 
+.notion-tiptap .rem-todo-placeholder {
+  font-size: var(--rem-p-font-size, 15px);
+  line-height: var(--rem-p-line-height, 1.65);
+  color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+
 .notion-tiptap .rem-node-content h1 {
   font-size: var(--rem-h1-font-size, 1.5rem);
   line-height: 1.3;

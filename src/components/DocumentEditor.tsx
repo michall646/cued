@@ -71,6 +71,7 @@ import {
   toggleRemPinned,
   updateRemAliases,
   updateRemAppearance,
+  updateRemContent,
   updateRemCover,
   type GeneratedCardInsertSpec,
 } from '@/db/remRepository'
@@ -99,7 +100,11 @@ import {
 } from '@/lib/exportWorkspace'
 import { formatHashRoute } from '@/lib/hashRoute'
 import { t } from '@/lib/i18n'
-import type { OutlineHeadingItem } from '@/lib/documentOutline'
+import type {
+  OutlineJumpTarget,
+  OutlineTodoItem,
+} from '@/lib/documentOutline'
+import { toggleTodoLine } from '@/lib/markdownParser'
 import { findBacklinks, resolveWikiLink } from '@/lib/referenceParser'
 import { getRemColorConfig } from '@/lib/remAppearance'
 import { updateCoverPositionForScheme } from '@/lib/remCover'
@@ -1031,7 +1036,7 @@ export const DocumentEditor = memo(function DocumentEditor({
   }, [])
 
   const handleJumpToHeading = useCallback(
-    async (item: OutlineHeadingItem) => {
+    async (item: OutlineJumpTarget) => {
       const collapsedAncestors = item.ancestorIds.filter((id) => {
         const rem = remById.get(id)
         return rem?.collapsed
@@ -1054,6 +1059,15 @@ export const DocumentEditor = memo(function DocumentEditor({
           }, 1200)
         }, collapsedAncestors.length > 0 ? 60 : 0)
       })
+    },
+    [remById],
+  )
+
+  const handleCycleOutlineTodo = useCallback(
+    async (item: OutlineTodoItem) => {
+      const rem = remById.get(item.remId)
+      if (!rem || rem.deletedAt !== null) return
+      await updateRemContent(rem.id, toggleTodoLine(rem.content))
     },
     [remById],
   )
@@ -2527,6 +2541,8 @@ export const DocumentEditor = memo(function DocumentEditor({
                 rootRemId={activeRem.id}
                 variant="inline"
                 onJumpToHeading={(item) => void handleJumpToHeading(item)}
+                onJumpToTodo={(item) => void handleJumpToHeading(item)}
+                onCycleTodo={(item) => void handleCycleOutlineTodo(item)}
                 onClose={handleToggleOutline}
               />
             </div>
@@ -2658,6 +2674,8 @@ export const DocumentEditor = memo(function DocumentEditor({
             rootRemId={activeRem.id}
             variant="rail"
             onJumpToHeading={(item) => void handleJumpToHeading(item)}
+            onJumpToTodo={(item) => void handleJumpToHeading(item)}
+            onCycleTodo={(item) => void handleCycleOutlineTodo(item)}
             onClose={handleToggleOutline}
           />
         </div>

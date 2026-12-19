@@ -38,9 +38,9 @@ export const SLASH_COMMANDS: ReadonlyArray<SlashCommandDef> = [
   {
     id: 'todo',
     label: 'To-do Checkbox',
-    description: 'Trackable task (- [ ] )',
+    description: 'Task with steps: [ ], [/], [x], [-]',
     category: 'Blocks',
-    keywords: ['todo', 'task', 'checkbox', 'check'],
+    keywords: ['todo', 'task', 'checkbox', 'check', 'progress'],
   },
   {
     id: 'quote',

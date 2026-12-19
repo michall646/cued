@@ -7,6 +7,11 @@ import {
   swapCardSides,
   type CardOperator,
 } from '@/lib/cardParser'
+import {
+  nextTodoStatus,
+  normalizeTodoStatus,
+  type TodoStatus,
+} from '@/lib/markdownParser'
 import type { ParsedOutlineLine } from '@/lib/pasteParser'
 import { remContentToBlockNode, serializeBlockNode } from '@/lib/tiptapCodec'
 import { newId } from '@/lib/tree'
@@ -593,7 +598,7 @@ export function splitRemBlockOnEnter(editor: Editor): boolean {
   const nextBodyType =
     bodyNode.type.name === 'bulletTodo' ? bulletTodo : paragraph
   const nextBodyAttrs =
-    bodyNode.type.name === 'bulletTodo' ? { checked: false } : undefined
+    bodyNode.type.name === 'bulletTodo' ? { status: 'todo' } : undefined
   const nextBody = nextBodyType.create(nextBodyAttrs, afterContent)
   const newRem = remBlock.create(
     { id: newId(), collapsed: false, highlightColor: null },
@@ -1013,15 +1018,17 @@ export function turnRemBlocksInto(
         tr.setSelection(TextSelection.create(tr.doc, endPos))
       }
     } else if (targetType === 'todo') {
-      const checked =
-        body.type.name === 'bulletTodo' ? Boolean(body.attrs.checked) : false
+      const status: TodoStatus =
+        body.type.name === 'bulletTodo'
+          ? normalizeTodoStatus(body.attrs.status, body.attrs.checked)
+          : 'todo'
       if (body.isTextblock && body.type.name !== 'codeBlock') {
-        tr.setNodeMarkup(bodyPos, bulletTodo, { checked })
+        tr.setNodeMarkup(bodyPos, bulletTodo, { status })
       } else {
         tr.replaceWith(
           bodyPos,
           bodyEnd,
-          bulletTodo.create({ checked }, safeInline),
+          bulletTodo.create({ status }, safeInline),
         )
       }
       if (blockIds.length === 1) {
@@ -1031,15 +1038,19 @@ export function turnRemBlocksInto(
       }
     } else if (targetType === 'toggle_done') {
       if (body.type.name === 'bulletTodo') {
+        const current = normalizeTodoStatus(
+          body.attrs.status,
+          body.attrs.checked,
+        )
         tr.setNodeMarkup(bodyPos, undefined, {
           ...body.attrs,
-          checked: !body.attrs.checked,
+          status: nextTodoStatus(current),
         })
       } else {
         tr.replaceWith(
           bodyPos,
           bodyEnd,
-          bulletTodo.create({ checked: false }, safeInline),
+          bulletTodo.create({ status: 'todo' }, safeInline),
         )
       }
     } else if (targetType === 'quote') {
@@ -1057,6 +1068,101 @@ export function turnRemBlocksInto(
   }
 
   view.dispatch(tr.scrollIntoView())
+}
+
+export function setRemBlocksTodoStatus(
+  editor: Editor,
+  blockIds: string[],
+  status: TodoStatus,
+): void {
+  if (blockIds.length === 0) return
+  const { state, view } = editor
+  const { bulletTodo } = state.schema.nodes
+  const tr = state.tr
+  let modified = false
+
+  for (const id of blockIds) {
+    const found = findRemBlockById(tr.doc, id)
+    if (!found) continue
+    const body = found.node.firstChild
+    if (!body || body.type.name === 'portalBlock') continue
+    const bodyPos = found.pos + 1
+    if (body.type.name === 'bulletTodo') {
+      const current = normalizeTodoStatus(body.attrs.status, body.attrs.checked)
+      if (current !== status) {
+        tr.setNodeMarkup(bodyPos, undefined, {
+          ...body.attrs,
+          status,
+        })
+        modified = true
+      }
+    } else if (body.isTextblock && body.type.name !== 'codeBlock') {
+      tr.setNodeMarkup(bodyPos, bulletTodo, { status })
+      modified = true
+    } else if (body.type.name === 'blockquote') {
+      const inline = body.firstChild?.content ?? Fragment.empty
+      tr.replaceWith(
+        bodyPos,
+        bodyPos + body.nodeSize,
+        bulletTodo.create({ status }, inline),
+      )
+      modified = true
+    }
+  }
+
+  if (modified) {
+    view.dispatch(tr.scrollIntoView())
+  }
+}
+
+export function cycleSelectedTodoBlocks(editor: Editor): boolean {
+  const { state, view } = editor
+  const { from, to } = state.selection
+  const touched = getAllTouchedRemBlocks(state.doc, from, to)
+  if (touched.length === 0) return false
+
+  const activeInfo = findDeepestRemBlockAtPos(state.doc, from)
+  const activeBodyType = activeInfo?.remNode.firstChild?.type.name
+  if (
+    touched.length === 1 &&
+    activeBodyType !== 'paragraph' &&
+    activeBodyType !== 'bulletTodo'
+  ) {
+    return false
+  }
+
+  const eligible = touched.filter((item) => {
+    const typeName = item.node.firstChild?.type.name
+    return typeName === 'paragraph' || typeName === 'bulletTodo'
+  })
+  if (eligible.length === 0) return false
+
+  const { bulletTodo } = state.schema.nodes
+  const tr = state.tr
+  let modified = false
+
+  for (const item of eligible) {
+    const found = findRemBlockById(tr.doc, item.id)
+    if (!found) continue
+    const body = found.node.firstChild
+    if (!body) continue
+    const bodyPos = found.pos + 1
+    if (body.type.name === 'bulletTodo') {
+      const current = normalizeTodoStatus(body.attrs.status, body.attrs.checked)
+      tr.setNodeMarkup(bodyPos, undefined, {
+        ...body.attrs,
+        status: nextTodoStatus(current),
+      })
+      modified = true
+    } else if (body.type.name === 'paragraph') {
+      tr.setNodeMarkup(bodyPos, bulletTodo, { status: 'todo' })
+      modified = true
+    }
+  }
+
+  if (!modified) return false
+  view.dispatch(tr.scrollIntoView())
+  return true
 }
 
 export function setRemBlocksHighlightColor(

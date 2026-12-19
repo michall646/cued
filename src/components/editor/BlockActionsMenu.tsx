@@ -15,6 +15,7 @@ import {
   ZoomIn,
 } from 'lucide-react'
 import { FloatingPortal } from '@/components/FloatingPortal'
+import { TodoStatusGlyph } from '@/components/editor/TodoStatusControls'
 import {
   deleteRemBlocksByIds,
   duplicateRemBlockById,
@@ -24,13 +25,20 @@ import {
   outdentSelectedBlocks,
   rewriteOrInsertCardDirection,
   setRemBlocksHighlightColor,
+  setRemBlocksTodoStatus,
   swapRemBlocksCardSides,
   turnRemBlocksInto,
   type BlockTurnIntoType,
 } from '@/components/editor/outlinerCommands'
 import { rectFromDOMRect } from '@/lib/floatingPosition'
 import { HIGHLIGHT_COLORS } from '@/lib/highlights'
+import {
+  TODO_STATUS_META,
+  TODO_STATUS_ORDER,
+  normalizeTodoStatus,
+} from '@/lib/markdownParser'
 import { useFloatingPosition } from '@/lib/useFloatingPosition'
+import { cn } from '@/lib/utils'
 
 interface BlockActionsMenuProps {
   editor: Editor
@@ -87,6 +95,16 @@ export function BlockActionsMenu({
     }
   }
 
+  const currentBlockBody = findRemBlockById(editor.state.doc, remId)?.node
+    .firstChild
+  const isTodoBlock = currentBlockBody?.type.name === 'bulletTodo'
+  const currentTodoStatus = isTodoBlock
+    ? normalizeTodoStatus(
+        currentBlockBody?.attrs.status,
+        currentBlockBody?.attrs.checked,
+      )
+    : null
+
   return (
     <FloatingPortal>
       <div
@@ -125,6 +143,41 @@ export function BlockActionsMenu({
           </button>
         ))}
       </div>
+
+      {isTodoBlock && currentTodoStatus && (
+        <div className="border-t pt-1.5">
+          <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            To-do Status
+          </div>
+          <div className="grid grid-cols-4 gap-1 px-1">
+            {TODO_STATUS_ORDER.map((status) => {
+              const meta = TODO_STATUS_META[status]
+              const active = status === currentTodoStatus
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  title={`${meta.label} (${meta.syntax})`}
+                  aria-label={meta.label}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setRemBlocksTodoStatus(editor, [remId], status)
+                    onClose()
+                  }}
+                  className={cn(
+                    'rounded border py-1.5 sm:py-1 flex items-center justify-center transition-colors cursor-pointer',
+                    active
+                      ? 'bg-accent border-foreground/25'
+                      : 'border-border/70 hover:bg-accent',
+                  )}
+                >
+                  <TodoStatusGlyph status={status} size="sm" />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="border-t pt-1.5">
         <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

@@ -7,6 +7,8 @@ import {
 import { formatInlineHighlight } from '@/lib/highlights'
 import { formatImageAltAndWidth } from '@/lib/media'
 import {
+  formatTodoPrefix,
+  normalizeTodoStatus,
   parseBulletBlock,
   parseInlineMarkdown,
   type InlineNode,
@@ -249,7 +251,7 @@ export function remContentToBlockNode(content: string): JSONContent {
       const inline = inlineTextToTipTap(block.text)
       return {
         type: 'bulletTodo',
-        attrs: { checked: block.checked },
+        attrs: { status: block.status },
         ...(inline.length > 0 ? { content: inline } : {}),
       }
     }
@@ -587,8 +589,8 @@ export function serializeBlockNode(node: JSONContent): string {
       return `${prefix} ${serializeTipTapInline(node.content)}`
     }
     case 'bulletTodo': {
-      const checked = Boolean(node.attrs?.checked)
-      return `- [${checked ? 'x' : ' '}] ${serializeTipTapInline(node.content)}`
+      const status = normalizeTodoStatus(node.attrs?.status, node.attrs?.checked)
+      return `${formatTodoPrefix(status)}${serializeTipTapInline(node.content)}`
     }
     case 'blockquote': {
       const inner = (node.content ?? [])

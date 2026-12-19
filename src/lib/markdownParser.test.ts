@@ -4,6 +4,8 @@ import {
   parseBulletBlock,
   parseInlineMarkdown,
   setBlockPrefix,
+  setTodoStatusLine,
+  stripBlockPrefix,
   toggleTodoLine,
 } from '@/lib/markdownParser'
 
@@ -14,13 +16,27 @@ describe('markdownParser', () => {
     expect(parseBulletBlock('### Detail')).toEqual({ kind: 'h3', text: 'Detail' })
     expect(parseBulletBlock('- [ ] Buy milk')).toEqual({
       kind: 'todo',
+      status: 'todo',
       checked: false,
       text: 'Buy milk',
     })
+    expect(parseBulletBlock('- [/] Reading ch 2')).toEqual({
+      kind: 'todo',
+      status: 'in_progress',
+      checked: false,
+      text: 'Reading ch 2',
+    })
     expect(parseBulletBlock('- [X] Done')).toEqual({
       kind: 'todo',
+      status: 'done',
       checked: true,
       text: 'Done',
+    })
+    expect(parseBulletBlock('- [-] Skipped')).toEqual({
+      kind: 'todo',
+      status: 'cancelled',
+      checked: false,
+      text: 'Skipped',
     })
     expect(parseBulletBlock('> Notable quote')).toEqual({
       kind: 'quote',
@@ -34,13 +50,24 @@ describe('markdownParser', () => {
     })
   })
 
-  it('toggles todo checkboxes and replaces block prefixes cleanly', () => {
-    expect(toggleTodoLine('- [ ] Read ch 1')).toBe('- [x] Read ch 1')
+  it('cycles todo states, sets status lines, and replaces/strips block prefixes cleanly', () => {
+    expect(toggleTodoLine('- [ ] Read ch 1')).toBe('- [/] Read ch 1')
+    expect(toggleTodoLine('- [/] Read ch 1')).toBe('- [x] Read ch 1')
     expect(toggleTodoLine('- [x] Read ch 1')).toBe('- [ ] Read ch 1')
+    expect(toggleTodoLine('- [-] Read ch 1')).toBe('- [ ] Read ch 1')
     expect(toggleTodoLine('Plain item')).toBe('- [ ] Plain item')
 
+    expect(setTodoStatusLine('Plain item', 'in_progress')).toBe('- [/] Plain item')
+    expect(setTodoStatusLine('- [ ] Read ch 1', 'cancelled')).toBe('- [-] Read ch 1')
+    expect(setTodoStatusLine('- [/] Read ch 1', 'done')).toBe('- [x] Read ch 1')
+    expect(setTodoStatusLine('- [x] Read ch 1', 'todo')).toBe('- [ ] Read ch 1')
+
+    expect(stripBlockPrefix('- [/] Draft')).toBe('Draft')
+    expect(stripBlockPrefix('- [-] Dropped')).toBe('Dropped')
     expect(setBlockPrefix('## Old Heading', '# ')).toBe('# Old Heading')
     expect(setBlockPrefix('- [x] Task', '> ')).toBe('> Task')
+    expect(setBlockPrefix('- [/] Task', '> ')).toBe('> Task')
+    expect(setBlockPrefix('- [-] Task', '')).toBe('Task')
     expect(setBlockPrefix('### Sub', '')).toBe('Sub')
   })
 

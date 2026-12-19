@@ -300,7 +300,7 @@ export async function importJsonBackup(
   }
 }
 
-const TODO_LINE_REGEX = /^[-*+]\s+\[[ xX]\]\s+/
+const TODO_LINE_REGEX = /^[-*+]\s+\[[ xX/-]\]\s*/
 const PLAIN_LIST_PREFIX_REGEX = /^(?:[-*•+]|\d+[.)])\s+/
 
 function countLeadingIndentCols(rawLine: string): {

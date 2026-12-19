@@ -14,6 +14,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { RemCoverBanner } from '@/components/RemCoverBanner'
+import { TodoStatusGlyph } from '@/components/editor/TodoStatusControls'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { parseBulletBlockWithOffset } from '@/lib/markdownParser'
@@ -428,6 +429,10 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                             <FileText className="size-4 text-primary shrink-0 mt-1" />
                           ) : rem.table ? (
                             <Table2 className="size-4 text-muted-foreground shrink-0 mt-1" />
+                          ) : block.kind === 'todo' ? (
+                            <span className="mt-0.5 shrink-0">
+                              <TodoStatusGlyph status={block.status} size="sm" />
+                            </span>
                           ) : (
                             <span className="mt-2 size-1.5 rounded-full bg-muted-foreground/60 shrink-0" />
                           )}
@@ -464,9 +469,15 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                                   block.kind === 'h3' && 'text-sm font-semibold',
                                   block.kind === 'code' &&
                                     'font-mono text-xs rounded bg-muted p-2',
+                                  block.kind === 'todo' &&
+                                    block.status === 'done' &&
+                                    'line-through text-muted-foreground',
+                                  block.kind === 'todo' &&
+                                    block.status === 'cancelled' &&
+                                    'line-through text-muted-foreground/70 decoration-muted-foreground/50',
                                 )}
                               >
-                                {rem.content}
+                                {block.kind === 'todo' ? block.text : rem.content}
                               </div>
                             )}
 

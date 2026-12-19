@@ -1,4 +1,5 @@
 import { exportReferencedMediaAssets } from '@/db/mediaRepository'
+import { parseBulletBlock } from '@/lib/markdownParser'
 import { resolveWikiLinksToPlainMarkdown } from '@/lib/referenceParser'
 import { tableToMarkdown } from '@/lib/tableData'
 import {
@@ -38,7 +39,9 @@ export function exportRemTreeToMarkdown(
         lines.push(...tableLines)
         walkBullets(child.id, depth + 1)
       } else {
-        lines.push(`${indent}- ${resolveWikiLinksToPlainMarkdown(child.content, byId)}`)
+        const resolved = resolveWikiLinksToPlainMarkdown(child.content, byId)
+        const isTodo = parseBulletBlock(child.content).kind === 'todo'
+        lines.push(isTodo ? `${indent}${resolved}` : `${indent}- ${resolved}`)
         walkBullets(child.id, depth + 1)
       }
     }

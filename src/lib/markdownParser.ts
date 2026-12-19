@@ -4,10 +4,99 @@ import { isSafeImageUrl, parseImageAltAndWidth } from '@/lib/media'
 import { parseWikiLinkTarget } from '@/lib/referenceParser'
 import type { HighlightColor } from '@/types/domain'
 
+export type TodoStatus = 'todo' | 'in_progress' | 'done' | 'cancelled'
+
+export const TODO_STATUS_ORDER: ReadonlyArray<TodoStatus> = [
+  'todo',
+  'in_progress',
+  'done',
+  'cancelled',
+]
+
+export const TODO_STATUS_META: Record<
+  TodoStatus,
+  {
+    label: string
+    syntax: string
+    ariaAction: string
+  }
+> = {
+  todo: {
+    label: 'To-do',
+    syntax: '[ ]',
+    ariaAction: 'Mark in progress',
+  },
+  in_progress: {
+    label: 'In progress',
+    syntax: '[/]',
+    ariaAction: 'Mark done',
+  },
+  done: {
+    label: 'Done',
+    syntax: '[x]',
+    ariaAction: 'Mark to-do',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    syntax: '[-]',
+    ariaAction: 'Reopen as to-do',
+  },
+}
+
+export function todoStatusFromMarker(
+  marker: string | null | undefined,
+): TodoStatus {
+  if (marker === '/') return 'in_progress'
+  if (marker === 'x' || marker === 'X') return 'done'
+  if (marker === '-') return 'cancelled'
+  return 'todo'
+}
+
+export function todoMarkerFromStatus(
+  status: TodoStatus,
+): ' ' | '/' | 'x' | '-' {
+  switch (status) {
+    case 'in_progress':
+      return '/'
+    case 'done':
+      return 'x'
+    case 'cancelled':
+      return '-'
+    default:
+      return ' '
+  }
+}
+
+export function nextTodoStatus(current: TodoStatus): TodoStatus {
+  if (current === 'todo') return 'in_progress'
+  if (current === 'in_progress') return 'done'
+  return 'todo'
+}
+
+export function normalizeTodoStatus(
+  raw: unknown,
+  legacyChecked?: unknown,
+): TodoStatus {
+  if (
+    raw === 'todo' ||
+    raw === 'in_progress' ||
+    raw === 'done' ||
+    raw === 'cancelled'
+  ) {
+    return raw
+  }
+  if (legacyChecked === true) return 'done'
+  return 'todo'
+}
+
+export function formatTodoPrefix(status: TodoStatus): string {
+  return `- [${todoMarkerFromStatus(status)}] `
+}
+
 export type BulletBlock =
   | { kind: 'paragraph'; text: string }
   | { kind: 'h1' | 'h2' | 'h3'; text: string }
-  | { kind: 'todo'; checked: boolean; text: string }
+  | { kind: 'todo'; status: TodoStatus; checked: boolean; text: string }
   | { kind: 'quote'; text: string }
   | { kind: 'divider'; text: '' }
   | { kind: 'code'; language: string; text: string }
@@ -46,10 +135,10 @@ export type InlineNode =
 
 const FENCED_CODE_REGEX = /^```([a-zA-Z0-9_+-]*)\n([\s\S]*?)\n?```$/
 const DIVIDER_REGEX = /^(?:---+|\*\*\*+)\s*$/
-const TODO_REGEX = /^(-\s+\[([ xX])\]\s*)([\s\S]*)$/
+const TODO_REGEX = /^(-\s+\[([ xX/-])\]\s*)([\s\S]*)$/
 const HEADING_REGEX = /^((#{1,3})\s+)([\s\S]*)$/
 const QUOTE_REGEX = /^(>\s+)([\s\S]*)$/
-const BLOCK_PREFIX_REGEX = /^(?:#{1,3}\s+|-\s+\[[ xX]\]\s*|>\s+)/
+const BLOCK_PREFIX_REGEX = /^(?:#{1,3}\s+|-\s+\[[ xX/-]\]\s*|>\s+)/
 
 export function parseBulletBlockWithOffset(content: string): {
   block: BulletBlock
@@ -100,10 +189,12 @@ export function parseBulletBlockWithOffset(content: string): {
 
   const todoMatch = content.match(TODO_REGEX)
   if (todoMatch) {
+    const status = todoStatusFromMarker(todoMatch[2])
     return {
       block: {
         kind: 'todo',
-        checked: todoMatch[2].toLowerCase() === 'x',
+        status,
+        checked: status === 'done',
         text: todoMatch[3] ?? '',
       },
       textOffset: todoMatch[1].length,
@@ -145,13 +236,20 @@ export function setBlockPrefix(content: string, prefix: string): string {
   return `${prefix}${stripped}`
 }
 
+export function setTodoStatusLine(content: string, status: TodoStatus): string {
+  const match = content.match(TODO_REGEX)
+  const text = match ? (match[3] ?? '') : stripBlockPrefix(content)
+  return `${formatTodoPrefix(status)}${text}`
+}
+
 export function toggleTodoLine(content: string): string {
   const match = content.match(TODO_REGEX)
   if (!match) {
-    return `- [ ] ${stripBlockPrefix(content)}`
+    return `${formatTodoPrefix('todo')}${stripBlockPrefix(content)}`
   }
-  const nextMark = match[2].toLowerCase() === 'x' ? ' ' : 'x'
-  return `- [${nextMark}] ${match[3] ?? ''}`
+  const current = todoStatusFromMarker(match[2])
+  const next = nextTodoStatus(current)
+  return `${formatTodoPrefix(next)}${match[3] ?? ''}`
 }
 
 export function isSafeLinkUrl(url: string): boolean {
