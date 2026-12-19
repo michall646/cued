@@ -131,10 +131,20 @@ export const FlashcardsHome = memo(function FlashcardsHome({
         reviewLogs,
         activeExamPlans,
         scheduler: settings.scheduler,
+        idleCapSeconds: settings.stats.idleCapSeconds,
         buriedCardIds: buriedIds,
         now,
       }),
-    [allRems, allCards, reviewLogs, activeExamPlans, settings.scheduler, buriedIds, now],
+    [
+      allRems,
+      allCards,
+      reviewLogs,
+      activeExamPlans,
+      settings.scheduler,
+      settings.stats.idleCapSeconds,
+      buriedIds,
+      now,
+    ],
   )
 
   const detailedForDecks = useMemo(() => {
