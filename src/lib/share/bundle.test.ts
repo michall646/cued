@@ -282,4 +282,61 @@ describe('share bundle build, validation, and import', () => {
     const res2 = await importSharePayload(payload)
     expect(res2.rootRemId).not.toBe(res1.rootRemId)
   })
+
+  it('preserves valid covers on documents/folders and rejects unsafe cover URLs', async () => {
+    const doc = makeRem({
+      id: 'doc-cover',
+      type: 'document',
+      content: 'With Cover',
+      cover: { src: 'media:cover_abc', positionY: 32 },
+    })
+    const payload = await buildSharePayload({
+      rootRem: doc,
+      allRems: [doc],
+      allCards: [],
+      includeMedia: true,
+    })
+
+    expect(exportMediaMock).toHaveBeenCalledTimes(1)
+    expect(payload.rems[0]?.cover).toEqual({
+      src: 'media:cover_abc',
+      positionY: 32,
+    })
+
+    const validated = validateSharePayload({
+      ...payload,
+      rems: [
+        payload.rems[0],
+        {
+          id: 'doc-bad-cover',
+          parentId: 'doc-cover',
+          orderKey: 'a1',
+          type: 'document',
+          content: 'Unsafe',
+          portalTargetId: null,
+          collapsed: false,
+          tags: [],
+          cover: { src: 'javascript:alert(1)', positionY: 50 },
+        },
+        {
+          id: 'bullet-cover',
+          parentId: 'doc-cover',
+          orderKey: 'a2',
+          type: 'bullet',
+          content: 'Bullet',
+          portalTargetId: null,
+          collapsed: false,
+          tags: [],
+          cover: { src: 'preset:mountains', positionY: 50 },
+        },
+      ],
+    })
+
+    expect(validated.rems[0]?.cover).toEqual({
+      src: 'media:cover_abc',
+      positionY: 32,
+    })
+    expect(validated.rems[1]?.cover).toBeUndefined()
+    expect(validated.rems[2]?.cover).toBeUndefined()
+  })
 })

@@ -10,6 +10,7 @@ import { normalizeOcclusionData } from '@/lib/imageOcclusion'
 import { isSafeImageUrl } from '@/lib/media'
 import { extractTags } from '@/lib/referenceParser'
 import { isValidRemColor } from '@/lib/remAppearance'
+import { normalizeRemCover } from '@/lib/remCover'
 import {
   isQuotaExceededError,
   toUserFriendlyStorageError,
@@ -110,6 +111,9 @@ function toShareRem(rem: Rem, isRoot: boolean): ShareRem {
     tags: Array.isArray(rem.tags) ? [...rem.tags] : [],
     ...(rem.icon ? { icon: rem.icon } : {}),
     ...(rem.iconColor ? { iconColor: rem.iconColor } : {}),
+    ...(rem.cover && (rem.type === 'document' || rem.type === 'folder')
+      ? { cover: rem.cover }
+      : {}),
     ...(rem.highlightColor ? { highlightColor: rem.highlightColor } : {}),
     ...(rem.deckDisabled ? { deckDisabled: true } : {}),
     ...(rem.occlusion ? { occlusion: rem.occlusion } : {}),
@@ -232,6 +236,11 @@ function sanitizeShareRem(raw: unknown): ShareRem {
       ? raw.iconColor
       : null
 
+  const cover =
+    remType === 'document' || remType === 'folder'
+      ? normalizeRemCover(raw.cover)
+      : null
+
   const highlightColor =
     typeof raw.highlightColor === 'string' &&
     isHighlightColor(raw.highlightColor)
@@ -281,6 +290,7 @@ function sanitizeShareRem(raw: unknown): ShareRem {
     tags,
     ...(icon ? { icon } : {}),
     ...(iconColor ? { iconColor } : {}),
+    ...(cover ? { cover } : {}),
     ...(highlightColor ? { highlightColor } : {}),
     ...(raw.deckDisabled ? { deckDisabled: true } : {}),
     ...(occlusion ? { occlusion } : {}),
@@ -538,6 +548,7 @@ export async function importSharePayload(
         tags: mergedTags,
         ...(src.icon !== undefined ? { icon: src.icon } : {}),
         ...(src.iconColor !== undefined ? { iconColor: src.iconColor } : {}),
+        ...(src.cover !== undefined ? { cover: src.cover } : {}),
         ...(src.highlightColor !== undefined
           ? { highlightColor: src.highlightColor }
           : {}),

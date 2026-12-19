@@ -9,7 +9,9 @@ import {
 } from '@/lib/cardParser'
 import { setBlockPrefix, toggleTodoLine } from '@/lib/markdownParser'
 import { getOnboardingCopy } from '@/lib/onboarding/onboardingI18n'
+import { isMediaUrl } from '@/lib/media'
 import { isValidRemColor } from '@/lib/remAppearance'
+import { normalizeRemCover } from '@/lib/remCover'
 import { normalizeRemSettings } from '@/lib/remSettings'
 import { normalizeOcclusionData } from '@/lib/imageOcclusion'
 import type { SupportedLocale } from '@/lib/settingsStore'
@@ -56,6 +58,7 @@ import type {
   ImageOcclusionData,
   Rem,
   RemColor,
+  RemCover,
   RemReference,
   RemSettings,
   RemTableData,
@@ -723,6 +726,43 @@ export async function updateRemAppearance(
     iconColor: nextColor,
     updatedHlc: nextHlc(),
   })
+}
+
+export async function updateRemCover(
+  id: string,
+  cover: RemCover | null,
+): Promise<void> {
+  const rem = await db.rems.get(id)
+  if (
+    !rem ||
+    rem.deletedAt !== null ||
+    (rem.type !== 'document' && rem.type !== 'folder')
+  ) {
+    return
+  }
+
+  let nextCover: RemCover | null = null
+  if (cover !== null) {
+    nextCover = normalizeRemCover(cover)
+    if (!nextCover) return
+  }
+
+  await db.rems.update(id, {
+    cover: nextCover,
+    updatedHlc: nextHlc(),
+  })
+
+  const prevLocalUrls = [rem.cover?.src, rem.cover?.darkSrc].filter(
+    (url): url is string => Boolean(url && isMediaUrl(url)),
+  )
+  const nextUrls = new Set(
+    [nextCover?.src, nextCover?.darkSrc].filter((url): url is string =>
+      Boolean(url),
+    ),
+  )
+  if (prevLocalUrls.some((url) => !nextUrls.has(url))) {
+    await garbageCollectOrphanedMedia()
+  }
 }
 
 export async function updateRemSettings(
