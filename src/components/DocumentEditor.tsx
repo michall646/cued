@@ -21,6 +21,8 @@ import {
   Download,
   GraduationCap,
   Hash,
+  Image as ImageIcon,
+  ImagePlus,
   LayoutTemplate,
   Link2,
   ListTree,
@@ -46,6 +48,8 @@ import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { FormattedText, type WikiLinkOpenRef } from '@/components/FormattedText'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
+import { RemCoverBanner } from '@/components/RemCoverBanner'
+import { RemCoverPicker } from '@/components/RemCoverPicker'
 import { RemIcon } from '@/components/RemIcon'
 import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
@@ -67,6 +71,7 @@ import {
   toggleRemPinned,
   updateRemAliases,
   updateRemAppearance,
+  updateRemCover,
   type GeneratedCardInsertSpec,
 } from '@/db/remRepository'
 import { useLiveQuery } from '@/db/useLiveQuery'
@@ -97,6 +102,8 @@ import { t } from '@/lib/i18n'
 import type { OutlineHeadingItem } from '@/lib/documentOutline'
 import { findBacklinks, resolveWikiLink } from '@/lib/referenceParser'
 import { getRemColorConfig } from '@/lib/remAppearance'
+import { updateCoverPositionForScheme } from '@/lib/remCover'
+import { useColorScheme } from '@/lib/useColorScheme'
 import {
   buildRemByIdMap,
   countRemSettingsOverrides,
@@ -234,6 +241,7 @@ export const DocumentEditor = memo(function DocumentEditor({
 }: DocumentEditorProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
+  const colorScheme = useColorScheme()
   const remById = useMemo(() => buildRemByIdMap(allRems), [allRems])
   const effectiveDocAi = useMemo(
     () => resolveAiSettingsForRem(allRems, activeRemId, aiConfig, remById),
@@ -324,6 +332,8 @@ export const DocumentEditor = memo(function DocumentEditor({
     remId: string
     anchorEl: HTMLElement
   } | null>(null)
+  const [coverPickerRemId, setCoverPickerRemId] = useState<string | null>(null)
+  const coverPickerOpen = coverPickerRemId === activeRemId
   const [portalPickerOpen, setPortalPickerOpen] = useState(false)
   const [portalSearch, setPortalSearch] = useState('')
   const [occlusionTarget, setOcclusionTarget] = useState<{
@@ -1192,6 +1202,7 @@ export const DocumentEditor = memo(function DocumentEditor({
   const deferredByExamCount = docQueueStatus?.deferredByExamCount ?? 0
   const deferredByDailyLimitCount =
     docQueueStatus?.deferredByDailyLimitCount ?? 0
+  const hasCover = activeRem.type === 'document' && Boolean(activeRem.cover)
 
   return (
     <div
@@ -1256,7 +1267,75 @@ export const DocumentEditor = memo(function DocumentEditor({
         <div
           ref={editorAreaRef}
           data-mobile-scroll-container=""
-          className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-10 pt-3 sm:pt-6 pb-32 relative"
+          className="flex-1 min-w-0 overflow-y-auto relative"
+        >
+        {hasCover && activeRem.cover && (
+          <RemCoverBanner
+            cover={activeRem.cover}
+            iconColor={activeRem.iconColor}
+            onOpenPicker={() => setCoverPickerRemId(activeRem.id)}
+            onUpdatePosition={(positionY) => {
+              if (!activeRem.cover) return
+              void updateRemCover(
+                activeRem.id,
+                updateCoverPositionForScheme(
+                  activeRem.cover,
+                  colorScheme,
+                  positionY,
+                ),
+              )
+            }}
+            onRemove={() => void updateRemCover(activeRem.id, null)}
+            overlay={
+              breadcrumbs.length > 1 ? (
+                <div className="px-4 sm:px-10">
+                  <div
+                    className="w-full mx-auto flex items-center pl-[60px] sm:pl-[68px]"
+                    style={{ maxWidth: 'var(--editor-max-width, 48rem)' }}
+                  >
+                    <nav
+                      aria-label="Breadcrumb"
+                      data-testid="doc-cover-breadcrumb-pill"
+                      className="pointer-events-auto inline-flex flex-wrap items-center gap-0.5 max-w-full rounded-full border border-border/50 bg-background/72 backdrop-blur-md px-1.5 py-0.5 text-[11px] text-foreground/90 shadow-xs"
+                    >
+                      {breadcrumbs.slice(0, -1).map((crumb, index) => (
+                        <span
+                          key={crumb.id}
+                          className="flex items-center gap-0.5 min-w-0"
+                        >
+                          {index > 0 && (
+                            <span className="px-0.5 text-muted-foreground">/</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onSelectRem(crumb.id)}
+                            className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-medium transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                          >
+                            {(crumb.type === 'folder' ||
+                              crumb.type === 'document') && (
+                              <RemIcon
+                                rem={crumb}
+                                className="size-3.5 shrink-0"
+                              />
+                            )}
+                            <span className="max-w-[160px] sm:max-w-none truncate">
+                              {crumb.content || 'Untitled'}
+                            </span>
+                          </button>
+                        </span>
+                      ))}
+                    </nav>
+                  </div>
+                </div>
+              ) : undefined
+            }
+          />
+        )}
+        <div
+          className={cn(
+            'px-4 sm:px-10 pb-32',
+            hasCover ? 'pt-2 sm:pt-2.5' : 'pt-3 sm:pt-6',
+          )}
         >
         {isFindOpen && (
           <div className="sticky top-2 z-30 ml-auto mb-2 w-full sm:w-fit max-w-full flex items-center gap-1 rounded-lg border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg">
@@ -1318,64 +1397,100 @@ export const DocumentEditor = memo(function DocumentEditor({
           className="w-full mx-auto space-y-3 sm:space-y-5"
           style={{ maxWidth: 'var(--editor-max-width, 48rem)' }}
         >
-          <div className="pb-3.5 border-b border-border/60 sm:pb-0 sm:border-b-0">
-            {(breadcrumbs.length > 1 || upcomingExams.length > 0) && (
-              <div
-                className={cn(
-                  'flex items-center justify-between gap-2 mb-1 sm:mb-1.5',
-                  breadcrumbs.length <= 1 && 'sm:hidden',
-                )}
-              >
-                {breadcrumbs.length > 1 ? (
-                  <nav
-                    aria-label="Breadcrumb"
-                    className="flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground -ml-1.5 min-w-0"
-                  >
-                    {breadcrumbs.slice(0, -1).map((crumb, index) => (
-                      <span
-                        key={crumb.id}
-                        className="flex items-center gap-0.5 min-w-0"
-                      >
-                        {index > 0 && <span className="px-0.5">/</span>}
-                        <button
-                          type="button"
-                          onClick={() => onSelectRem(crumb.id)}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 sm:py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
-                        >
-                          {(crumb.type === 'folder' ||
-                            crumb.type === 'document') && (
-                            <RemIcon
-                              rem={crumb}
-                              className="size-3.5 shrink-0"
-                            />
-                          )}
-                          <span className="max-w-[160px] sm:max-w-none truncate">
-                            {crumb.content || 'Untitled'}
-                          </span>
-                        </button>
-                      </span>
-                    ))}
-                  </nav>
-                ) : (
-                  <div />
-                )}
-
-                {upcomingExams.length > 0 && (
-                  <div className="sm:hidden shrink-0">
+          <div className="group/doc-header pb-3.5 border-b border-border/60 sm:pb-0 sm:border-b-0">
+            {hasCover
+              ? upcomingExams.length > 0 && (
+                  <div className="sm:hidden mb-1.5 flex justify-end">
                     <ExamIndicator
                       exams={upcomingExams}
                       onStudyExamPlan={onStudyExamPlan}
                       onOpenExam={onOpenExam}
                     />
                   </div>
+                )
+              : (breadcrumbs.length > 1 ||
+                  upcomingExams.length > 0 ||
+                  activeRem.type === 'document') && (
+                  <div
+                    className={cn(
+                      'flex items-center justify-between gap-2 mb-1 sm:mb-1.5',
+                      breadcrumbs.length <= 1 &&
+                        activeRem.type !== 'document' &&
+                        'sm:hidden',
+                      breadcrumbs.length <= 1 &&
+                        upcomingExams.length === 0 &&
+                        activeRem.type === 'document' &&
+                        'hidden sm:flex',
+                    )}
+                  >
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      {breadcrumbs.length > 1 && (
+                        <nav
+                          aria-label="Breadcrumb"
+                          className="flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground -ml-1.5 min-w-0"
+                        >
+                          {breadcrumbs.slice(0, -1).map((crumb, index) => (
+                            <span
+                              key={crumb.id}
+                              className="flex items-center gap-0.5 min-w-0"
+                            >
+                              {index > 0 && <span className="px-0.5">/</span>}
+                              <button
+                                type="button"
+                                onClick={() => onSelectRem(crumb.id)}
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 sm:py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                              >
+                                {(crumb.type === 'folder' ||
+                                  crumb.type === 'document') && (
+                                  <RemIcon
+                                    rem={crumb}
+                                    className="size-3.5 shrink-0"
+                                  />
+                                )}
+                                <span className="max-w-[160px] sm:max-w-none truncate">
+                                  {crumb.content || 'Untitled'}
+                                </span>
+                              </button>
+                            </span>
+                          ))}
+                        </nav>
+                      )}
+
+                      {activeRem.type === 'document' && (
+                        <button
+                          type="button"
+                          data-testid="doc-add-cover-inline"
+                          onClick={() => setCoverPickerRemId(activeRem.id)}
+                          className={cn(
+                            'hidden sm:inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground opacity-0 group-hover/doc-header:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer',
+                            breadcrumbs.length <= 1 && '-ml-1.5',
+                          )}
+                        >
+                          <ImagePlus className="size-3.5 shrink-0" />
+                          <span>Add cover</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {upcomingExams.length > 0 && (
+                      <div className="sm:hidden shrink-0">
+                        <ExamIndicator
+                          exams={upcomingExams}
+                          onStudyExamPlan={onStudyExamPlan}
+                          onOpenExam={onOpenExam}
+                        />
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
 
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div
                 data-mobile-hero-title=""
-                className="flex items-start gap-2.5 flex-1 min-w-0 mobile-hero-title"
+                className={cn(
+                  'flex items-start flex-1 min-w-0 mobile-hero-title',
+                  hasCover ? 'gap-3' : 'gap-2.5',
+                )}
               >
                 {activeRem.type === 'document' && (
                   <button
@@ -1393,12 +1508,27 @@ export const DocumentEditor = memo(function DocumentEditor({
                       )
                     }}
                     className={cn(
-                      'size-9 sm:size-10 mt-0.5 sm:mt-0 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
-                      getRemColorConfig(activeRem.iconColor)?.badgeBgClass ??
-                        'border-transparent hover:border-border hover:bg-accent',
+                      hasCover
+                        ? 'relative z-10 size-12 sm:size-14 -mt-7 sm:-mt-8 rounded-2xl border border-border/80 bg-background ring-4 ring-background shadow-md flex items-center justify-center shrink-0 transition-transform hover:scale-[1.03] cursor-pointer overflow-hidden'
+                        : cn(
+                            'size-9 sm:size-10 mt-0.5 sm:mt-0 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
+                            getRemColorConfig(activeRem.iconColor)?.badgeBgClass ??
+                              'border-transparent hover:border-border hover:bg-accent',
+                          ),
                     )}
                   >
-                    <RemIcon rem={activeRem} className="size-5 sm:size-6" />
+                    {hasCover ? (
+                      <span
+                        className={cn(
+                          'w-full h-full flex items-center justify-center',
+                          getRemColorConfig(activeRem.iconColor)?.checkedRowBgClass,
+                        )}
+                      >
+                        <RemIcon rem={activeRem} className="size-6 sm:size-7" />
+                      </span>
+                    ) : (
+                      <RemIcon rem={activeRem} className="size-5 sm:size-6" />
+                    )}
                   </button>
                 )}
                 <DocumentTitleInput
@@ -1409,7 +1539,10 @@ export const DocumentEditor = memo(function DocumentEditor({
               </div>
               <div
                 ref={headerActionsRef}
-                className="flex items-center justify-between sm:justify-end gap-2 sm:gap-1 w-full sm:w-auto shrink-0 relative"
+                className={cn(
+                  'flex items-center justify-between sm:justify-end gap-2 sm:gap-1 w-full sm:w-auto shrink-0 relative',
+                  hasCover && 'sm:pt-1',
+                )}
               >
                 <div className="flex items-center gap-1.5 sm:gap-1 order-last sm:order-first ml-auto sm:ml-0 shrink-0">
                   <div className="hidden sm:inline-flex">
@@ -1828,6 +1961,23 @@ export const DocumentEditor = memo(function DocumentEditor({
                             >
                               <Palette className="size-3.5 text-muted-foreground shrink-0" />
                               <span>Change icon &amp; color</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="menuitem"
+                              data-testid="doc-menu-cover"
+                              onClick={() => {
+                                setMoreMenuOpen(false)
+                                setMoreMenuPage('root')
+                                setCoverPickerRemId(activeRem.id)
+                              }}
+                              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                            >
+                              <ImageIcon className="size-3.5 text-muted-foreground shrink-0" />
+                              <span>
+                                {activeRem.cover ? 'Change cover' : 'Add cover'}
+                              </span>
                             </button>
 
                             {onOpenRemSettings && (
@@ -2494,6 +2644,7 @@ export const DocumentEditor = memo(function DocumentEditor({
           )}
         </div>
         </div>
+        </div>
         <div
           ref={setToolbarHostEl}
           className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center md:pb-3.5"
@@ -2600,6 +2751,17 @@ export const DocumentEditor = memo(function DocumentEditor({
             onClose={() => setAppearancePicker(null)}
           />
         )}
+
+      {activeRem.type === 'document' && (
+        <RemCoverPicker
+          open={coverPickerOpen}
+          currentCover={activeRem.cover}
+          iconColor={activeRem.iconColor}
+          onSelectCover={(cover) => void updateRemCover(activeRem.id, cover)}
+          onRemoveCover={() => void updateRemCover(activeRem.id, null)}
+          onClose={() => setCoverPickerRemId(null)}
+        />
+      )}
 
       {shareTargetRem && (
         <ShareLinkModal

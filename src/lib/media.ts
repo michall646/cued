@@ -71,6 +71,16 @@ export function collectReferencedMediaIds(
       const parsed = parseMediaAssetId(occlusionSrc)
       if (parsed) ids.add(parsed)
     }
+    const coverSrc = rem.cover?.src
+    if (coverSrc) {
+      const parsed = parseMediaAssetId(coverSrc)
+      if (parsed) ids.add(parsed)
+    }
+    const coverDarkSrc = rem.cover?.darkSrc
+    if (coverDarkSrc) {
+      const parsed = parseMediaAssetId(coverDarkSrc)
+      if (parsed) ids.add(parsed)
+    }
   }
 
   for (const card of cards) {

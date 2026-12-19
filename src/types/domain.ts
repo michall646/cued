@@ -212,6 +212,17 @@ export interface RemEditorSettingsOverride {
   insertToolbarMode?: RemInsertToolbarMode
 }
 
+export interface RemCover {
+  /** Default / light-mode cover source (`media:<id>`, `preset:<id>`, or `http(s)://` URL) */
+  src: string
+  /** Vertical focal point percentage (0 = top, 50 = center, 100 = bottom) */
+  positionY: number
+  /** Optional separate cover source displayed in dark mode */
+  darkSrc?: string | null
+  /** Vertical focal point percentage (0..100) for darkSrc */
+  darkPositionY?: number | null
+}
+
 export interface RemSettings {
   scheduler?: RemSchedulerSettingsOverride
   ai?: RemAiSettingsOverride
@@ -249,6 +260,7 @@ export interface Rem {
   tags: string[]
   icon?: string | null
   iconColor?: RemColor | null
+  cover?: RemCover | null
   highlightColor?: HighlightColor | null
   deckDisabled?: boolean
   settings?: RemSettings | null

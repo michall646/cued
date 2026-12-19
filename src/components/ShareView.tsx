@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Table2,
 } from 'lucide-react'
+import { RemCoverBanner } from '@/components/RemCoverBanner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { parseBulletBlockWithOffset } from '@/lib/markdownParser'
@@ -176,6 +177,11 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
     [payload],
   )
 
+  const rootRem = useMemo(
+    () => payload?.rems.find((r) => r.id === payload.rootRemId) ?? null,
+    [payload],
+  )
+
   const mediaDataUrlMap = useMemo(() => {
     const map = new Map<string, string>()
     for (const asset of payload?.mediaAssets ?? []) {
@@ -267,7 +273,17 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
           </div>
         ) : (
           <>
-            <div className="rounded-xl border bg-card/60 p-5 sm:p-6 space-y-4">
+            <div className="rounded-xl border bg-card/60 overflow-hidden">
+              {rootRem?.cover && (
+                <RemCoverBanner
+                  cover={rootRem.cover}
+                  iconColor={rootRem.iconColor}
+                  readOnly
+                  resolveImageUrl={resolvePreviewImageUrl}
+                  className="h-32 sm:h-44"
+                />
+              )}
+              <div className="p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-medium text-primary">
                   {sourceInfo.encrypted ? (
@@ -354,6 +370,7 @@ export function ShareView({ target, onImported, onClose }: ShareViewProps) {
                 >
                   Cancel
                 </Button>
+              </div>
               </div>
             </div>
 
