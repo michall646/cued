@@ -10,6 +10,8 @@ import {
   Folder,
   FolderPlus,
   GraduationCap,
+  Image as ImageIcon,
+  ImagePlus,
   LayoutTemplate,
   Link2,
   MoreHorizontal,
@@ -24,6 +26,8 @@ import {
 import { ExamIndicator } from '@/components/ExamIndicator'
 import { FloatingPortal } from '@/components/FloatingPortal'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
+import { RemCoverBanner } from '@/components/RemCoverBanner'
+import { RemCoverPicker } from '@/components/RemCoverPicker'
 import { RemIcon } from '@/components/RemIcon'
 import { ShareLinkModal } from '@/components/ShareLinkModal'
 import { StudySplitButton } from '@/components/StudySplitButton'
@@ -40,6 +44,7 @@ import {
   setRemDeckDisabled,
   toggleRemPinned,
   updateRemAppearance,
+  updateRemCover,
 } from '@/db/remRepository'
 import { getUpcomingExamsForRem } from '@/lib/docContext'
 import { useBuriedCardIds } from '@/lib/buriedCards'
@@ -54,6 +59,8 @@ import {
 import { formatHashRoute } from '@/lib/hashRoute'
 import { t } from '@/lib/i18n'
 import { getRemColorConfig } from '@/lib/remAppearance'
+import { updateCoverPositionForScheme } from '@/lib/remCover'
+import { useColorScheme } from '@/lib/useColorScheme'
 import {
   countRemSettingsOverrides,
   summarizeRemSettingsOverrides,
@@ -131,6 +138,7 @@ export const FolderView = memo(function FolderView({
 }: FolderViewProps) {
   const aiConfigured = useIsAiConfigured()
   const aiConfig = useAiConfig()
+  const colorScheme = useColorScheme()
   const { buriedIds } = useBuriedCardIds(settings.scheduler.dayStartHour)
   const [now, setNow] = useState(() => Date.now())
   const [creatingSubfolder, setCreatingSubfolder] = useState(false)
@@ -139,6 +147,8 @@ export const FolderView = memo(function FolderView({
     remId: string
     anchorEl: HTMLElement
   } | null>(null)
+  const [coverPickerRemId, setCoverPickerRemId] = useState<string | null>(null)
+  const coverPickerOpen = coverPickerRemId === folder.id
   const [newMenuOpen, setNewMenuOpen] = useState(false)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
   const [moreMenuPage, setMoreMenuPage] = useState<'root' | 'share' | 'export'>('root')
@@ -463,44 +473,129 @@ export const FolderView = memo(function FolderView({
   const deferralReason = folderQueueStatus.deferralReason
   const deferredByExamCount = folderQueueStatus.deferredByExamCount
   const deferredByDailyLimitCount = folderQueueStatus.deferredByDailyLimitCount
+  const hasCover = Boolean(folder.cover)
 
   return (
     <main
       ref={mainRef}
       data-mobile-scroll-container=""
-      className="flex-1 overflow-y-auto px-3.5 sm:px-10 py-4 sm:py-6 pb-24"
+      className="flex-1 overflow-y-auto"
     >
+      {hasCover && folder.cover && (
+        <RemCoverBanner
+          cover={folder.cover}
+          iconColor={folder.iconColor}
+          onOpenPicker={() => setCoverPickerRemId(folder.id)}
+          onUpdatePosition={(positionY) => {
+            if (!folder.cover) return
+            void updateRemCover(
+              folder.id,
+              updateCoverPositionForScheme(
+                folder.cover,
+                colorScheme,
+                positionY,
+              ),
+            )
+          }}
+          onRemove={() => void updateRemCover(folder.id, null)}
+          overlay={
+            breadcrumbs.length > 1 ? (
+              <div className="px-3.5 sm:px-10">
+                <div className="max-w-3xl mx-auto flex items-center pl-[60px] sm:pl-[68px]">
+                  <nav
+                    aria-label="Breadcrumb"
+                    data-testid="folder-cover-breadcrumb-pill"
+                    className="pointer-events-auto inline-flex flex-wrap items-center gap-0.5 max-w-full rounded-full border border-border/50 bg-background/72 backdrop-blur-md px-1.5 py-0.5 text-[11px] text-foreground/90 shadow-xs"
+                  >
+                    {breadcrumbs.slice(0, -1).map((crumb, index) => (
+                      <span
+                        key={crumb.id}
+                        className="flex items-center gap-0.5 min-w-0"
+                      >
+                        {index > 0 && (
+                          <span className="px-0.5 text-muted-foreground">/</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onSelectRem(crumb.id)}
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-medium transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                        >
+                          {(crumb.type === 'folder' ||
+                            crumb.type === 'document') && (
+                            <RemIcon rem={crumb} className="size-3.5 shrink-0" />
+                          )}
+                          <span className="max-w-[140px] sm:max-w-none truncate">
+                            {crumb.content || 'Untitled'}
+                          </span>
+                        </button>
+                      </span>
+                    ))}
+                  </nav>
+                </div>
+              </div>
+            ) : undefined
+          }
+        />
+      )}
+      <div
+        className={cn(
+          'px-3.5 sm:px-10 pb-24',
+          hasCover ? 'pt-2 sm:pt-2.5' : 'py-4 sm:py-6',
+        )}
+      >
       <div className="max-w-3xl mx-auto space-y-5">
-        {breadcrumbs.length > 1 && (
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+        <div className="group/folder-header space-y-1.5">
+        {!hasCover && (
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-1 text-xs text-muted-foreground',
+              breadcrumbs.length <= 1 && 'hidden sm:flex',
+            )}
           >
-            {breadcrumbs.slice(0, -1).map((crumb, index) => (
-              <span key={crumb.id} className="flex items-center gap-1 min-w-0">
-                {index > 0 && <span>/</span>}
-                <button
-                  type="button"
-                  onClick={() => onSelectRem(crumb.id)}
-                  className="inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
-                >
-                  {(crumb.type === 'folder' || crumb.type === 'document') && (
-                    <RemIcon rem={crumb} className="size-3.5 shrink-0" />
-                  )}
-                  <span className="max-w-[140px] sm:max-w-none truncate">
-                    {crumb.content || 'Untitled'}
+            {breadcrumbs.length > 1 && (
+              <nav
+                aria-label="Breadcrumb"
+                className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+              >
+                {breadcrumbs.slice(0, -1).map((crumb, index) => (
+                  <span key={crumb.id} className="flex items-center gap-1 min-w-0">
+                    {index > 0 && <span>/</span>}
+                    <button
+                      type="button"
+                      onClick={() => onSelectRem(crumb.id)}
+                      className="inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors max-w-full hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      {(crumb.type === 'folder' || crumb.type === 'document') && (
+                        <RemIcon rem={crumb} className="size-3.5 shrink-0" />
+                      )}
+                      <span className="max-w-[140px] sm:max-w-none truncate">
+                        {crumb.content || 'Untitled'}
+                      </span>
+                    </button>
                   </span>
-                </button>
-              </span>
-            ))}
-          </nav>
+                ))}
+              </nav>
+            )}
+            <button
+              type="button"
+              data-testid="folder-add-cover-inline"
+              onClick={() => setCoverPickerRemId(folder.id)}
+              className="hidden sm:inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground opacity-0 group-hover/folder-header:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+            >
+              <ImagePlus className="size-3.5 shrink-0" />
+              <span>Add cover</span>
+            </button>
+          </div>
         )}
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
           <div
             data-mobile-hero-title=""
-            className="flex items-center gap-2.5 flex-1 min-w-0 mobile-hero-title"
+            className={cn(
+              'flex flex-1 min-w-0 mobile-hero-title',
+              hasCover ? 'items-start gap-3' : 'items-center gap-2.5',
+            )}
           >
             <button
               ref={appearanceBtnRef}
@@ -517,12 +612,27 @@ export const FolderView = memo(function FolderView({
                 )
               }}
               className={cn(
-                'size-9 sm:size-10 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
-                getRemColorConfig(folder.iconColor)?.badgeBgClass ??
-                  'border-transparent hover:border-border hover:bg-accent',
+                hasCover
+                  ? 'relative z-10 size-12 sm:size-14 -mt-7 sm:-mt-8 rounded-2xl border border-border/80 bg-background ring-4 ring-background shadow-md flex items-center justify-center shrink-0 transition-transform hover:scale-[1.03] cursor-pointer overflow-hidden'
+                  : cn(
+                      'size-9 sm:size-10 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer',
+                      getRemColorConfig(folder.iconColor)?.badgeBgClass ??
+                        'border-transparent hover:border-border hover:bg-accent',
+                    ),
               )}
             >
-              <RemIcon rem={folder} className="size-5 sm:size-6" />
+              {hasCover ? (
+                <span
+                  className={cn(
+                    'w-full h-full flex items-center justify-center',
+                    getRemColorConfig(folder.iconColor)?.checkedRowBgClass,
+                  )}
+                >
+                  <RemIcon rem={folder} className="size-6 sm:size-7" />
+                </span>
+              ) : (
+                <RemIcon rem={folder} className="size-5 sm:size-6" />
+              )}
             </button>
             <FolderTitleInput
               key={folder.id}
@@ -531,7 +641,12 @@ export const FolderView = memo(function FolderView({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end shrink-0">
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end shrink-0',
+              hasCover && 'sm:pt-1',
+            )}
+          >
             <ExamIndicator
               exams={upcomingExams}
               onStudyExamPlan={onStudyExamPlan}
@@ -765,6 +880,23 @@ export const FolderView = memo(function FolderView({
                       >
                         <Palette className="size-3.5 text-muted-foreground shrink-0" />
                         <span>Change folder color</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="folder-menu-cover"
+                        onClick={() => {
+                          setMoreMenuOpen(false)
+                          setMoreMenuPage('root')
+                          setCoverPickerRemId(folder.id)
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-accent cursor-pointer"
+                      >
+                        <ImageIcon className="size-3.5 text-muted-foreground shrink-0" />
+                        <span>
+                          {folder.cover ? 'Change cover' : 'Add cover'}
+                        </span>
                       </button>
 
                       {onOpenRemSettings && (
@@ -1129,6 +1261,7 @@ export const FolderView = memo(function FolderView({
             )}
           </div>
         </div>
+        </div>
 
         {onOpenRemSettings && folderSettingsChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1365,6 +1498,7 @@ export const FolderView = memo(function FolderView({
           )}
         </section>
       </div>
+      </div>
 
       {appearancePicker && appearancePicker.remId === folder.id && (
         <RemAppearancePicker
@@ -1375,6 +1509,15 @@ export const FolderView = memo(function FolderView({
           onClose={() => setAppearancePicker(null)}
         />
       )}
+
+      <RemCoverPicker
+        open={coverPickerOpen}
+        currentCover={folder.cover}
+        iconColor={folder.iconColor}
+        onSelectCover={(cover) => void updateRemCover(folder.id, cover)}
+        onRemoveCover={() => void updateRemCover(folder.id, null)}
+        onClose={() => setCoverPickerRemId(null)}
+      />
 
       <ShareLinkModal
         open={shareModalOpen}

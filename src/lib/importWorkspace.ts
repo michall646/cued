@@ -13,6 +13,7 @@ import {
   parseMarkdownTable,
 } from '@/lib/tableData'
 import { isValidRemColor } from '@/lib/remAppearance'
+import { normalizeRemCover } from '@/lib/remCover'
 import { normalizeRemSettings } from '@/lib/remSettings'
 import { extractTags } from '@/lib/referenceParser'
 import { enqueueOutboxChange } from '@/lib/sync/outbox'
@@ -140,6 +141,14 @@ export async function importJsonBackup(
     ...(r.iconColor !== undefined
       ? {
           iconColor: isValidRemColor(r.iconColor) ? r.iconColor : null,
+        }
+      : {}),
+    ...(r.cover !== undefined
+      ? {
+          cover:
+            r.type === 'document' || r.type === 'folder'
+              ? normalizeRemCover(r.cover)
+              : null,
         }
       : {}),
     ...(r.deckDisabled !== undefined

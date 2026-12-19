@@ -258,4 +258,41 @@ describe('computeFlashcardStats', () => {
     expect(allOff.disabledDeckCount).toBe(2)
     expect(allOff.deferralReason).toBe('deck_disabled')
   })
+
+  it('caps AFK outlier elapsedMs using idleCapSeconds and ignores invalid or non-today logs', () => {
+    const now = new Date(2026, 5, 10, 14, 0, 0).getTime()
+    const yesterday = new Date(2026, 5, 9, 14, 0, 0).getTime()
+    const tomorrow = new Date(2026, 5, 11, 14, 0, 0).getTime()
+
+    const logs: ReviewLog[] = [
+      { id: 'afk', cardId: 'c1', rating: 3, elapsedMs: 743 * 60_000, reviewedAt: now - 10_000, stateBefore: 'review', stateAfter: 'review' },
+      { id: 'neg', cardId: 'c1', rating: 3, elapsedMs: -5000, reviewedAt: now - 5_000, stateBefore: 'review', stateAfter: 'review' },
+      { id: 'nan', cardId: 'c1', rating: 3, elapsedMs: Number.NaN, reviewedAt: now - 2_000, stateBefore: 'review', stateAfter: 'review' },
+      { id: 'old', cardId: 'c1', rating: 3, elapsedMs: 60_000, reviewedAt: yesterday, stateBefore: 'review', stateAfter: 'review' },
+      { id: 'future', cardId: 'c1', rating: 3, elapsedMs: 60_000, reviewedAt: tomorrow, stateBefore: 'review', stateAfter: 'review' },
+    ]
+
+    const defaultCapStats = computeFlashcardStats({
+      allRems: [],
+      allCards: [],
+      reviewLogs: logs,
+      activeExamPlans: [],
+      scheduler: DEFAULT_SETTINGS.scheduler,
+      now,
+    })
+    // Default idleCapSeconds is 90s -> Math.round(90 / 60) = 2m (not 743m)
+    expect(defaultCapStats.reviewedToday).toBe(3)
+    expect(defaultCapStats.studyMinutesToday).toBe(2)
+
+    const customCapStats = computeFlashcardStats({
+      allRems: [],
+      allCards: [],
+      reviewLogs: logs,
+      activeExamPlans: [],
+      scheduler: DEFAULT_SETTINGS.scheduler,
+      idleCapSeconds: 60,
+      now,
+    })
+    expect(customCapStats.studyMinutesToday).toBe(1)
+  })
 })

@@ -535,7 +535,8 @@ export const ReviewView = memo(function ReviewView({
     const id = window.setTimeout(() => setRenderNow(Date.now()), 0)
     return () => window.clearTimeout(id)
   }, [cardStepKey])
-  const shownAtRef = useRef<number>(0)
+  const accumulatedElapsedMsRef = useRef<number>(0)
+  const visibleSinceRef = useRef<number | null>(null)
   const answerSectionRef = useRef<HTMLDivElement>(null)
   const cardTransitionRef = useRef(false)
   const viewExitingRef = useRef(false)
@@ -1013,11 +1014,38 @@ export const ReviewView = memo(function ReviewView({
     [currentCard, renderNow, activeExamForCard, currentCardScheduler],
   )
 
+  const currentCardId = currentCard?.id ?? null
+
   useEffect(() => {
-    if (currentCard) {
-      shownAtRef.current = Date.now()
+    accumulatedElapsedMsRef.current = 0
+    if (!currentCardId) {
+      visibleSinceRef.current = null
+      return
     }
-  }, [currentCard])
+    visibleSinceRef.current =
+      typeof document !== 'undefined' && document.visibilityState === 'hidden'
+        ? null
+        : Date.now()
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (visibleSinceRef.current !== null) {
+          accumulatedElapsedMsRef.current += Math.max(
+            0,
+            Date.now() - visibleSinceRef.current,
+          )
+          visibleSinceRef.current = null
+        }
+      } else if (visibleSinceRef.current === null) {
+        visibleSinceRef.current = Date.now()
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [currentCardId, cardStepKey])
 
   const orderedTotalSteps = useMemo(() => {
     if (
@@ -1445,8 +1473,15 @@ export const ReviewView = memo(function ReviewView({
       cardTransitionRef.current = true
       setExitingCard(ratedCard)
       setCardExiting(true)
-      const elapsedMs = Math.max(0, Date.now() - shownAtRef.current)
       const now = Date.now()
+      const activeElapsedMs =
+        visibleSinceRef.current !== null
+          ? Math.max(0, now - visibleSinceRef.current)
+          : 0
+      const elapsedMs = Math.max(
+        0,
+        accumulatedElapsedMsRef.current + activeElapsedMs,
+      )
 
       try {
         let nextMissedItemIds: string[] | undefined

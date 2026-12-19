@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   base64ToBlob,
   blobToBase64,
+  collectReferencedMediaIds,
   computeContentHashId,
   extractMediaAssetIds,
   formatImageAltAndWidth,
@@ -10,6 +11,7 @@ import {
   parseImageAltAndWidth,
   parseMediaAssetId,
 } from '@/lib/media'
+import type { Rem } from '@/types/domain'
 
 describe('media helpers', () => {
   it('validates media URLs and safe image URLs', () => {
@@ -55,5 +57,37 @@ describe('media helpers', () => {
     const restored = base64ToBlob(b64, 'image/png')
     expect(restored.size).toBe(blob.size)
     expect(restored.type).toBe('image/png')
+  })
+
+  it('collects media IDs referenced by rem covers while ignoring presets, urls, and purged rems', () => {
+    const baseRem: Omit<Rem, 'id' | 'cover' | 'purgedAt'> = {
+      parentId: null,
+      orderKey: 'a0',
+      type: 'document',
+      content: 'Doc',
+      portalTargetId: null,
+      isPinned: false,
+      collapsed: false,
+      tags: [],
+      createdAt: 1,
+      updatedHlc: '1-0-node',
+      deletedAt: null,
+    }
+    const ids = collectReferencedMediaIds([
+      {
+        ...baseRem,
+        id: 'r1',
+        cover: {
+          src: 'media:cover_local_1',
+          positionY: 30,
+          darkSrc: 'media:cover_dark_2',
+          darkPositionY: 60,
+        },
+      },
+      { ...baseRem, id: 'r2', cover: { src: 'preset:swiss-grid', positionY: 50 } },
+      { ...baseRem, id: 'r3', cover: { src: 'https://example.com/c.jpg', positionY: 50 } },
+      { ...baseRem, id: 'r4', purgedAt: 100, cover: { src: 'media:cover_purged', positionY: 50 } },
+    ])
+    expect([...ids]).toEqual(['cover_local_1', 'cover_dark_2'])
   })
 })

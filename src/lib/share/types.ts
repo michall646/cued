@@ -6,6 +6,7 @@ import type {
   HighlightColor,
   ImageOcclusionData,
   RemColor,
+  RemCover,
   RemTableData,
   RemType,
   SerializedMediaAsset,
@@ -23,6 +24,7 @@ export interface ShareRem {
   tags: string[]
   icon?: string | null
   iconColor?: RemColor | null
+  cover?: RemCover | null
   highlightColor?: HighlightColor | null
   deckDisabled?: boolean
   occlusion?: ImageOcclusionData | null

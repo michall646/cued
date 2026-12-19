@@ -18,11 +18,14 @@ const objectUrlCache = new Map<string, string>()
 
 export async function saveImageFile(
   file: File | Blob,
-  opts: { compress?: boolean } = {},
+  opts: { compress?: boolean; maxDimension?: number; quality?: number } = {},
 ): Promise<MediaAsset> {
   const shouldCompress = opts.compress ?? true
   const processed = shouldCompress
-    ? await compressImageFile(file)
+    ? await compressImageFile(file, {
+        maxDimension: opts.maxDimension,
+        quality: opts.quality,
+      })
     : {
         blob: file,
         mimeType: file.type || 'image/png',
