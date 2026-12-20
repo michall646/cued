@@ -212,7 +212,7 @@ export function StartupErrorScreen({
                     Reset local database
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Deletes local IndexedDB data on this device so openCard can
+                    Deletes local IndexedDB data on this device so Cued can
                     recreate a fresh database.
                   </p>
                 </div>

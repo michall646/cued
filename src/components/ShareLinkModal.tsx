@@ -507,7 +507,7 @@ function ShareLinkModalContent({
                       <span>
                         This matches your private GitHub sync repository. Use a
                         separate <strong>public</strong> repo (e.g.{' '}
-                        <code>opencard-shares</code>) so recipients can read
+                        <code>cued-shares</code>) so recipients can read
                         shared links without making your sync vault public.
                       </span>
                     </div>
@@ -571,7 +571,7 @@ function ShareLinkModalContent({
                                   repo: e.target.value,
                                 }))
                               }
-                              placeholder="opencard-shares"
+                              placeholder="cued-shares"
                               className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                           </label>

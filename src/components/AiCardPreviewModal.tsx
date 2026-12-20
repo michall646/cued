@@ -798,7 +798,7 @@ function AiCardPreviewModalBody({
                   <p>
                     {wasTruncated
                       ? 'The AI response was cut off before completing any flashcards. Try lowering the card count or clicking Regenerate.'
-                      : 'No valid openCard flashcards were extracted.'}
+                      : 'No valid Cued flashcards were extracted.'}
                   </p>
                   {!initialProposals && (
                     <Button

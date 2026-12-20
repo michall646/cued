@@ -419,7 +419,7 @@ function assertOptionalArray(
   const val = obj[field]
   if (val === undefined) return undefined
   if (!Array.isArray(val)) {
-    throw new Error(`Invalid openCard sync file: "${field}" must be an array.`)
+    throw new Error(`Invalid Cued sync file: "${field}" must be an array.`)
   }
   return val
 }
@@ -433,7 +433,7 @@ function assertRecordIds(items: unknown[], field: string): void {
       typeof (item as { id?: unknown }).id !== 'string'
     ) {
       throw new Error(
-        `Invalid openCard sync file: every entry in "${field}" must be an object with a string id.`,
+        `Invalid Cued sync file: every entry in "${field}" must be an object with a string id.`,
       )
     }
   }
@@ -444,17 +444,17 @@ export function parseWorkspaceSnapshotJson(rawJson: string): WorkspaceSnapshot {
   try {
     parsed = JSON.parse(rawJson)
   } catch {
-    throw new Error('Invalid openCard sync file: malformed JSON.')
+    throw new Error('Invalid Cued sync file: malformed JSON.')
   }
 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error('Invalid openCard sync file: expected a JSON object.')
+    throw new Error('Invalid Cued sync file: expected a JSON object.')
   }
 
   const obj = parsed as Record<string, unknown>
   if (obj.app !== 'openCard' || !Array.isArray(obj.rems)) {
     throw new Error(
-      'Invalid openCard sync file: missing app identifier or rems array.',
+      'Invalid Cued sync file: missing app identifier or rems array.',
     )
   }
 

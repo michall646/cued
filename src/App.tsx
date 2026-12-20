@@ -1547,8 +1547,8 @@ export function App() {
         : view.kind === 'share'
           ? 'Shared Link'
           : view.kind === 'editor'
-            ? activeEditorRem?.content || 'openCard'
-            : 'openCard'
+            ? activeEditorRem?.content || 'Cued'
+            : 'Cued'
 
   const mobileHeaderViewKey = `${view.kind}:${
     view.kind === 'flashcards' || view.kind === 'exam' ? view.tab : ''

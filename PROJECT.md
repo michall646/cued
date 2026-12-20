@@ -1,4 +1,4 @@
-# openCard — Project Plan
+# Cued — Project Plan
 
 Open-source, local-first bullet outliner + FSRS spaced repetition + exam & Pomodoro PWA.
 

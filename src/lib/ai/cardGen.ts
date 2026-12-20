@@ -486,7 +486,7 @@ function extractPartialStringArrayField(text: string, key: string): string[] {
 function parseFallbackLines(rawText: string): RawCandidate[] {
   const candidates: RawCandidate[] = []
   const cleanedText = rawText
-    .replace(/```(?:opencard-card|opencard|card|markdown|md|text)?\s*\n?/gi, '')
+    .replace(/```(?:cued-card|cued|opencard-card|opencard|card|markdown|md|text)?\s*\n?/gi, '')
     .replace(/```/g, '')
 
   const lines = cleanedText.split(/\r?\n/)

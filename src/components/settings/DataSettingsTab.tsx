@@ -233,7 +233,7 @@ export function DataSettingsTab({
       return
     }
     triggerFileDownload(
-      `opencard-anki.${format}`,
+      `cued-anki.${format}`,
       res.content,
       format === 'tsv'
         ? 'text/tab-separated-values;charset=utf-8'
@@ -455,7 +455,7 @@ export function DataSettingsTab({
                 cssSnippets: cssSnippets ?? loadActiveCssSnippets(),
               })
               triggerFileDownload(
-                'opencard-backup.json',
+                'cued-backup.json',
                 json,
                 'application/json;charset=utf-8',
               )
@@ -477,7 +477,7 @@ export function DataSettingsTab({
             onClick={() => {
               const md = exportWorkspaceToMarkdown(allRems)
               triggerFileDownload(
-                'opencard-workspace.md',
+                'cued-workspace.md',
                 md,
                 'text/markdown;charset=utf-8',
               )
@@ -524,7 +524,7 @@ export function DataSettingsTab({
       >
         <SettingRow
           label="JSON Backup (Merge)"
-          description="Safely merges notes, cards, media, themes, and snippets from an openCard JSON backup."
+          description="Safely merges notes, cards, media, themes, and snippets from a Cued JSON backup."
         >
           <Button
             variant="outline"

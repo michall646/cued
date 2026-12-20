@@ -84,7 +84,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchItem[] = [
     tab: 'general',
     title: 'Install App (PWA) & Android Edge-to-Edge Tip',
     description:
-      'Install openCard to your home screen and enable Chrome Android edge-to-edge display.',
+      'Install Cued to your home screen and enable Chrome Android edge-to-edge display.',
     keywords: [
       'pwa',
       'install',

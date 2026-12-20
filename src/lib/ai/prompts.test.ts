@@ -94,7 +94,7 @@ describe('AI tutor prompts & write-back extractors', () => {
     expect(prompt).toContain('Powerhouse of the cell')
   })
 
-  it('builds post-reveal system prompt with opencard-card rewrite instructions', () => {
+  it('builds post-reveal system prompt with cued-card rewrite instructions', () => {
     const context = makeContext()
     const prompt = buildPostRevealTutorSystemPrompt({
       config: {
@@ -107,7 +107,7 @@ describe('AI tutor prompts & write-back extractors', () => {
     })
 
     expect(prompt).toContain('FSRS memory metrics')
-    expect(prompt).toContain('```opencard-card')
+    expect(prompt).toContain('```cued-card')
     expect(prompt).toContain('concise')
     expect(prompt).toContain('Respond in German')
   })

@@ -1192,7 +1192,7 @@ export function AppearanceSettingsTab({
                                     .replace(/[^a-z0-9]+/g, '-')
                                     .replace(/^-|-$/g, '') || 'custom-theme'
                                 triggerFileDownload(
-                                  `${slug}.opencard-theme.json`,
+                                  `${slug}.cued-theme.json`,
                                   serializeThemeExportJson(ct),
                                   'application/json;charset=utf-8',
                                 )
@@ -1410,7 +1410,7 @@ export function AppearanceSettingsTab({
                 }}
               >
                 <div className="text-[10px] font-semibold opacity-90">
-                  openCard
+                  Cued
                 </div>
                 <div
                   className="rounded px-1.5 py-0.5 text-[10px] truncate"
@@ -1622,7 +1622,7 @@ export function AppearanceSettingsTab({
                             .replace(/[^a-z0-9]+/g, '-')
                             .replace(/^-|-$/g, '') || 'custom-theme'
                         triggerFileDownload(
-                          `${slug}.opencard-theme.json`,
+                          `${slug}.cued-theme.json`,
                           serializeThemeExportJson(editingTheme),
                           'application/json;charset=utf-8',
                         )
@@ -2230,7 +2230,7 @@ export function AppearanceSettingsTab({
               className="h-9 sm:h-8 gap-1.5 text-xs"
               onClick={() => {
                 triggerFileDownload(
-                  'opencard-snippets.json',
+                  'cued-snippets.json',
                   serializeSnippetsExportJson(activeSnippets),
                   'application/json;charset=utf-8',
                 )

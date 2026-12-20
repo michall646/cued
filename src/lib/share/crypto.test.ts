@@ -111,6 +111,6 @@ describe('share crypto & inline codec', () => {
     badHeader[0] = 0x00
     await expect(
       decryptSharePayload(badHeader, enc1.keyBase64Url),
-    ).rejects.toThrow('not a valid v1 encrypted openCard share')
+    ).rejects.toThrow('not a valid v1 encrypted Cued share')
   })
 })

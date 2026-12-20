@@ -127,7 +127,7 @@ describe('localFileAdapter', () => {
         .mockResolvedValue([makeFileHandle(JSON.stringify({ app: 'other', rems: [] }))]),
     })
     await linkExistingSyncFile()
-    await expect(adapter.pull()).rejects.toThrow(/Invalid openCard sync file/i)
+    await expect(adapter.pull()).rejects.toThrow(/Invalid Cued sync file/i)
 
     // Non-array rems
     setWindowPickers({
@@ -136,7 +136,7 @@ describe('localFileAdapter', () => {
         .mockResolvedValue([makeFileHandle(JSON.stringify({ app: 'openCard', rems: {} }))]),
     })
     await linkExistingSyncFile()
-    await expect(adapter.pull()).rejects.toThrow(/Invalid openCard sync file/i)
+    await expect(adapter.pull()).rejects.toThrow(/Invalid Cued sync file/i)
 
     // Non-array cards
     setWindowPickers({

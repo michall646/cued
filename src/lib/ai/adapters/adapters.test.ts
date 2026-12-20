@@ -156,7 +156,7 @@ describe('AI provider adapters & registry', () => {
         },
         messages: [{ role: 'user', content: 'Hi' }],
       })
-      expect(openRouterReq.headers['X-Title']).toBe('openCard')
+      expect(openRouterReq.headers['X-Title']).toBe('Cued')
 
       // OpenCode Go adds x-opencode-session header
       const openCodeGoReq = buildOpenAiCompatRequest({

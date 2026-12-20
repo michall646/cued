@@ -32,7 +32,7 @@ export interface GitHubSyncConfig {
   commitAuthorEmail?: string
 }
 
-export const DEFAULT_GITHUB_COMMIT_AUTHOR_NAME = 'openCard Sync'
+export const DEFAULT_GITHUB_COMMIT_AUTHOR_NAME = 'Cued Sync'
 export const DEFAULT_GITHUB_COMMIT_AUTHOR_EMAIL =
   'opencard-sync@users.noreply.local'
 
@@ -446,7 +446,7 @@ async function tryCompactGitHubDeltas(params: {
   if (!treeData.sha) return null
 
   const commitBody: Record<string, unknown> = {
-    message: `chore(sync): compact ${params.deltaPathsToRemove.length} openCard deltas`,
+    message: `chore(sync): compact ${params.deltaPathsToRemove.length} Cued deltas`,
     tree: treeData.sha,
     parents: [params.headCommitSha],
   }
@@ -664,7 +664,7 @@ async function runGitHubIncrementalSync(
       cfg,
       filePath: paths.basePath,
       content: JSON.stringify(local),
-      message: `chore(sync): initialize openCard base snapshot`,
+      message: `chore(sync): initialize Cued base snapshot`,
     })
 
     state.initialized = true
@@ -762,8 +762,8 @@ async function runGitHubIncrementalSync(
       filePath: paths.basePath,
       content: JSON.stringify(localSnapshot),
       message: needsLegacyMigration
-        ? 'chore(sync): migrate openCard snapshot to incremental base'
-        : 'chore(sync): initialize openCard base snapshot',
+        ? 'chore(sync): migrate Cued snapshot to incremental base'
+        : 'chore(sync): initialize Cued base snapshot',
     })
     state.baseBlobSha = putRes.blobSha || null
     if (putRes.commitSha) state.headCommitSha = putRes.commitSha
@@ -942,7 +942,7 @@ export function createGitHubSyncAdapter(): SyncAdapter {
         cfg,
         filePath: cfg.path,
         content: JSON.stringify(snapshot),
-        message: `chore(sync): update openCard snapshot (${new Date().toISOString()})`,
+        message: `chore(sync): update Cued snapshot (${new Date().toISOString()})`,
         expectedBlobSha: expectedRevision,
       })
     },

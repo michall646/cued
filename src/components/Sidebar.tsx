@@ -6,7 +6,6 @@ import {
   Columns2,
   FolderPlus,
   GraduationCap,
-  Layers,
   Moon,
   MoreHorizontal,
   Palette,
@@ -23,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import { FloatingPortal } from '@/components/FloatingPortal'
+import { CuedLogo } from '@/components/CuedLogo'
 import { RemAppearancePicker } from '@/components/RemAppearancePicker'
 import { RemIcon } from '@/components/RemIcon'
 import { Button } from '@/components/ui/button'
@@ -859,8 +859,8 @@ export const Sidebar = memo(function Sidebar({
     <aside className="flex h-full w-full md:w-64 flex-col md:border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between px-4 py-3 border-b">
         <div className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-          <Layers className="size-4" />
-          <span>openCard</span>
+          <CuedLogo className="size-4" />
+          <span>Cued</span>
         </div>
         <div className="flex items-center gap-1">
           <Button

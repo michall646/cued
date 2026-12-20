@@ -67,7 +67,7 @@ export function parseJsonBackup(rawJson: string): ParsedBackupPayload {
     !Array.isArray((parsed as { cards?: unknown }).cards)
   ) {
     throw new Error(
-      'Not a valid openCard JSON backup (missing required workspace data).',
+      'Not a valid Cued JSON backup (missing required workspace data).',
     )
   }
 

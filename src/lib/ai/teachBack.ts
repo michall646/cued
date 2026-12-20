@@ -409,7 +409,7 @@ export async function requestTeachBackGapCards(
     '=== COACHING CONVERSATION ===',
     transcript || 'Generate targeted cards for the weakest concepts above.',
     '',
-    'Extract 2 to 6 atomic openCard flashcards patching ONLY the conceptual gaps and misconceptions uncovered above.',
+    'Extract 2 to 6 atomic Cued flashcards patching ONLY the conceptual gaps and misconceptions uncovered above.',
   ].join('\n')
 
   const rawText = await completeJsonWithFallback(

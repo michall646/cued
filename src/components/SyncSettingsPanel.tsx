@@ -487,7 +487,7 @@ export function SyncSettingsPanel({
             </p>
             <p>
               1. Create a private repo on GitHub (e.g.{' '}
-              <code>opencard-notes</code>). 2. Generate a{' '}
+              <code>cued-notes</code>). 2. Generate a{' '}
               <a
                 href="https://github.com/settings/personal-access-tokens/new"
                 target="_blank"
@@ -540,7 +540,7 @@ export function SyncSettingsPanel({
                     onChange={(e) =>
                       setGhConfig((p) => ({ ...p, repo: e.target.value }))
                     }
-                    placeholder="e.g. opencard-notes"
+                    placeholder="e.g. cued-notes"
                     className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
@@ -723,7 +723,7 @@ export function SyncSettingsPanel({
 
           <SettingsGroup
             title="Encrypted Link Sharing (Public Repo)"
-            description="Optional separate public GitHub repo (e.g. opencard-shares) for AES-256-GCM encrypted Share by Link files. Decryption keys stay only in the URL # fragment."
+            description="Optional separate public GitHub repo (e.g. cued-shares) for AES-256-GCM encrypted Share by Link files. Decryption keys stay only in the URL # fragment."
             settingId="github-share-config"
             highlighted={highlightedSettingId === 'github-share-config'}
           >
@@ -762,7 +762,7 @@ export function SyncSettingsPanel({
                     onChange={(e) =>
                       setGhShareConfig((p) => ({ ...p, repo: e.target.value }))
                     }
-                    placeholder="e.g. opencard-shares"
+                    placeholder="e.g. cued-shares"
                     className="w-full rounded-md border border-input bg-background px-3 py-1.5 min-h-10 sm:min-h-8 text-sm sm:text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
@@ -907,7 +907,7 @@ export function SyncSettingsPanel({
       {tab === 'more' && (
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            openCard uses a modular <code>SyncAdapter</code> interface so
+            Cued uses a modular <code>SyncAdapter</code> interface so
             contributors can plug in additional storage backends without touching
             the outliner or FSRS engine:
           </p>

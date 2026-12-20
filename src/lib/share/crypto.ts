@@ -163,7 +163,7 @@ export async function decryptSharePayload(
 
   for (let i = 0; i < OCSHARE_HEADER.length; i++) {
     if (bytes[i] !== OCSHARE_HEADER[i]) {
-      throw new Error('This file is not a valid v1 encrypted openCard share (.ocshare).')
+      throw new Error('This file is not a valid v1 encrypted Cued share (.ocshare).')
     }
   }
 

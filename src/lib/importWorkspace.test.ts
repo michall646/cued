@@ -97,7 +97,7 @@ describe('parseJsonBackup', () => {
     expect(() => parseJsonBackup('{bad json')).toThrow('Invalid JSON file.')
     expect(() =>
       parseJsonBackup(JSON.stringify({ app: 'other', rems: [], cards: [] })),
-    ).toThrow('Not a valid openCard JSON backup')
+    ).toThrow('Not a valid Cued JSON backup')
   })
 
   it('preserves deckDisabled when importing JSON backups', async () => {

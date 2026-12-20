@@ -309,7 +309,11 @@ export function parseTutorMarkdown(markdown: string): TutorMarkdownBlock[] {
         lang,
         code: codeLines.join('\n'),
         isCardSyntax:
-          lang === 'opencard-card' || lang === 'opencard' || lang === 'card',
+          lang === 'cued-card' ||
+          lang === 'cued' ||
+          lang === 'opencard-card' ||
+          lang === 'opencard' ||
+          lang === 'card',
       })
       continue
     }

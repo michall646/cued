@@ -301,7 +301,7 @@ export function GeneralSettingsTab({
 
       <SettingsGroup
         title="Install App (PWA)"
-        description="Use openCard offline from your home screen or desktop."
+        description="Use Cued offline from your home screen or desktop."
         settingId="pwa-install"
         highlighted={highlightedSettingId === 'pwa-install'}
       >
@@ -315,7 +315,7 @@ export function GeneralSettingsTab({
               {isStandalonePwa ? (
                 <>
                   <strong className="text-foreground">Installed:</strong>{' '}
-                  openCard is running as a standalone app.
+                  Cued is running as a standalone app.
                 </>
               ) : (
                 <>
@@ -372,7 +372,7 @@ export function GeneralSettingsTab({
               </li>
               <li>
                 Tap <strong className="text-foreground">Relaunch</strong>, then
-                reopen openCard from your home screen.
+                reopen Cued from your home screen.
               </li>
             </ol>
             <div className="flex items-center justify-between gap-2 rounded-md border bg-background/80 px-2.5 py-1.5">

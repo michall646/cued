@@ -103,7 +103,7 @@ describe('githubShare', () => {
     const [, init] = fetchMock.mock.calls[1] as [string, RequestInit]
     const body = JSON.parse(String(init.body)) as { message: string; content: string }
     expect(body.message).toBe(
-      `chore(share): publish encrypted openCard share ${published.shareId}`,
+      `chore(share): publish encrypted Cued share ${published.shareId}`,
     )
     expect(body.content).toBe('T0NTSAGq')
   })

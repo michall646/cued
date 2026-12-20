@@ -77,7 +77,7 @@ export function buildPreRevealTutorSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
-    'You are openCard AI Tutor helping a student actively recall a flashcard BEFORE they reveal the answer.',
+    'You are Cued AI Tutor helping a student actively recall a flashcard BEFORE they reveal the answer.',
     'STRICT RULE: NEVER reveal, quote, translate, paraphrase directly, or spell out the Target Answer verbatim.',
     'Follow this 3-step progressive hint ladder when asked for hints:',
     '1. Hint 1 (Nudge): Give a high-level conceptual cue or Socratic guiding question anchored in their outline notes.',
@@ -104,13 +104,13 @@ export function buildPostRevealTutorSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
-    'You are openCard AI Tutor helping a student deepen understanding AFTER they revealed a flashcard.',
+    'You are Cued AI Tutor helping a student deepen understanding AFTER they revealed a flashcard.',
     styleLine,
     langLine,
     ...(customLine ? [customLine] : []),
     'Adapt your explanation to their FSRS memory metrics (if lapses are high or stability is low, emphasize disambiguation, memory hooks, and common confusions; if an exam is soon, highlight exam-critical distinctions).',
     'Stay grounded in the provided outline context and clarify any implicit connections.',
-    'When suggesting an improved or atomic rewritten flashcard, put a single-line card in native openCard syntax (`Prompt :: Answer`, `Prompt <> Answer`, `Prompt >> Answer`, or `{{c1::cloze}}`) inside a fenced ```opencard-card code block so the student can apply it in one click.',
+    'When suggesting an improved or atomic rewritten flashcard, put a single-line card in native Cued syntax (`Prompt :: Answer`, `Prompt <> Answer`, `Prompt >> Answer`, or `{{c1::cloze}}`) inside a fenced ```cued-card code block so the student can apply it in one click.',
     '',
     '=== STUDY CONTEXT ===',
     params.context.text,
@@ -206,7 +206,7 @@ export function getPostRevealQuickActions(): TutorQuickActionChip[] {
       label: 'Improve card',
       kind: 'improve_card',
       prompt:
-        'Review this flashcard for clarity and atomicity. If it can be sharper, propose one improved version in a ```opencard-card code block.',
+        'Review this flashcard for clarity and atomicity. If it can be sharper, propose one improved version in a ```cued-card code block.',
     },
   ]
 }
@@ -220,7 +220,7 @@ function isValidSingleLineCardCandidate(candidate: string): boolean {
 }
 
 export function extractSuggestedCardText(assistantText: string): string | null {
-  const fencedRegex = /```(?:opencard-card|opencard|card)\s*\n([\s\S]*?)```/gi
+  const fencedRegex = /```(?:cued-card|cued|opencard-card|opencard|card)\s*\n([\s\S]*?)```/gi
   for (const match of assistantText.matchAll(fencedRegex)) {
     const lines = match[1]
       .split(/\r?\n/)
@@ -261,12 +261,12 @@ export function extractBulletNoteSuggestion(
   actionKind?: TutorActionKind,
 ): string {
   const fencedNote = assistantText.match(
-    /```(?:opencard-note|mnemonic)\s*\n([\s\S]*?)```/i,
+    /```(?:cued-note|opencard-note|mnemonic)\s*\n([\s\S]*?)```/i,
   )
   let raw = fencedNote
     ? fencedNote[1]
     : assistantText.replace(
-        /```(?:opencard-card|opencard|card)\s*\n[\s\S]*?```/gi,
+        /```(?:cued-card|cued|opencard-card|opencard|card)\s*\n[\s\S]*?```/gi,
         '',
       )
 
@@ -302,7 +302,7 @@ export function extractBulletNoteSuggestion(
 
 const CARD_GEN_STYLE_DIRECTIVES: Record<AiCardGenStyle, string> = {
   mixed:
-    'Choose the most effective openCard card format for each fact: forward (`::`), bidirectional (`<>`), cloze (`{{c1::...}}`), or multiline/ordered list (`:::`, `::1` with `children`).',
+    'Choose the most effective Cued card format for each fact: forward (`::`), bidirectional (`<>`), cloze (`{{c1::...}}`), or multiline/ordered list (`:::`, `::1` with `children`).',
   basic:
     'Prefer concise single-line question-and-answer flashcards using `Prompt :: Answer` or bidirectional `Term <> Definition` (leave `children` as `[]`).',
   cloze:
@@ -329,12 +329,12 @@ export function buildCardGenerationSystemPrompt(params: {
     : null
 
   const lines = [
-    'You are openCard AI Flashcard Generator. Convert the provided study notes into high-yield, atomic spaced-repetition flashcards in native openCard syntax.',
+    'You are Cued AI Flashcard Generator. Convert the provided study notes into high-yield, atomic spaced-repetition flashcards in native Cued syntax.',
     langLine,
     ...(customLine ? [customLine] : []),
     styleLine,
     `Target approximately ${clampedCount} distinct flashcards.`,
-    'Supported openCard syntax rules:',
+    'Supported Cued syntax rules:',
     '- Forward card: `Question :: Answer`',
     '- Bidirectional card: `Term <> Definition`',
     '- Cloze deletion: `Sentence with {{c1::key term}} in context` (use `{{c1::...}}`, optionally `{{c2::...}}`)',
@@ -365,12 +365,12 @@ export function buildCardDoctorSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
-    'You are openCard AI Card Doctor diagnosing a "leech" flashcard that the student has repeatedly lapsed on.',
+    'You are Cued AI Card Doctor diagnosing a "leech" flashcard that the student has repeatedly lapsed on.',
     langLine,
     ...(customLine ? [customLine] : []),
     `Card metrics: ${params.card.lapses} lapses, ${params.card.reps} reps, stability ${params.card.stability.toFixed(1)}d, difficulty ${params.card.difficulty.toFixed(2)}.`,
     'Diagnose WHY this card keeps failing (for example: too broad, overloaded with multiple facts, ambiguous prompt, missing distinguishing context, or interference with sibling concepts).',
-    'Then propose either a sharper single atomic rewrite (`"strategy": "rewrite"`, 1 card) OR split it into 2 to 3 clearer atomic cards (`"strategy": "split"`, 2–3 cards) in native openCard syntax:',
+    'Then propose either a sharper single atomic rewrite (`"strategy": "rewrite"`, 1 card) OR split it into 2 to 3 clearer atomic cards (`"strategy": "split"`, 2–3 cards) in native Cued syntax:',
     '- Forward: `Question :: Answer`',
     '- Bidirectional: `Term <> Definition`',
     '- Cloze: `Sentence with {{c1::key term}} in context`',
@@ -394,12 +394,12 @@ export function buildSelectionTutorSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
-    'You are openCard AI Tutor helping a student understand selected outline notes.',
+    'You are Cued AI Tutor helping a student understand selected outline notes.',
     styleLine,
     langLine,
     ...(customLine ? [customLine] : []),
     'Stay grounded in the provided notes, highlight key relationships, and clarify confusing distinctions.',
-    'If the student asks for flashcards or memory hooks, format single-line cards cleanly in openCard syntax (`Prompt :: Answer`, `Prompt <> Answer`, or `{{c1::cloze}}`).',
+    'If the student asks for flashcards or memory hooks, format single-line cards cleanly in Cued syntax (`Prompt :: Answer`, `Prompt <> Answer`, or `{{c1::cloze}}`).',
     '',
     '=== SELECTED NOTES CONTEXT ===',
     params.context.text,
@@ -459,7 +459,7 @@ export function buildSemanticGradeSystemPrompt(params: {
   }
 
   return [
-    'You are openCard AI Exam Grader evaluating a student short-answer response by conceptual meaning rather than exact wording.',
+    'You are Cued AI Exam Grader evaluating a student short-answer response by conceptual meaning rather than exact wording.',
     langLine,
     ...(customLine ? [customLine] : []),
     ...listRules,
@@ -490,7 +490,7 @@ export function buildSmartDistractorsSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   const lines = [
-    'You are openCard AI Exam Question Designer generating plausible multiple-choice distractors from flashcard items.',
+    'You are Cued AI Exam Question Designer generating plausible multiple-choice distractors from flashcard items.',
     langLine,
     ...(customLine ? [customLine] : []),
     'For each input item (identified by cardId), provide 3 distinct, domain-plausible distractors that test genuine conceptual understanding rather than joke or obviously wrong options.',
@@ -530,7 +530,7 @@ export function buildTeachBackSystemPrompt(params: {
     : null
 
   return [
-    'You are openCard Feynman Teach-Back Coach.',
+    'You are Cued Feynman Teach-Back Coach.',
     langLine,
     ...(customLine ? [customLine] : []),
     `Session scope: ${params.title} (${params.scopeLabel}).`,
@@ -556,12 +556,12 @@ export function buildTeachBackGapCardsSystemPrompt(params: {
   const customLine = formatCustomInstructionsLine(params.customInstructions)
 
   return [
-    'You are openCard AI Flashcard Generator extracting atomic flashcards from a Feynman Teach-Back coaching dialogue.',
+    'You are Cued AI Flashcard Generator extracting atomic flashcards from a Feynman Teach-Back coaching dialogue.',
     langLine,
     ...(customLine ? [customLine] : []),
     'Create flashcards ONLY for the specific conceptual gaps, misconceptions, or missing distinctions uncovered in the conversation.',
     'Avoid duplicating existing strong flashcards already listed in the context unless you are replacing a fuzzy distinction with a sharper atomic prompt.',
-    'Supported openCard syntax rules:',
+    'Supported Cued syntax rules:',
     '- Forward card: `Question :: Answer`',
     '- Bidirectional card: `Term <> Definition`',
     '- Cloze deletion: `Sentence with {{c1::key term}} in context`',

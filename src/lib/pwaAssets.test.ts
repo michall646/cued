@@ -63,7 +63,7 @@ describe('PWA static assets and metadata', () => {
     expect(html).toContain('interactive-widget=resizes-content')
     expect(html).toContain('<meta name="apple-mobile-web-app-capable" content="yes" />')
     expect(html).toContain('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />')
-    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="openCard" />')
+    expect(html).toContain('<meta name="apple-mobile-web-app-title" content="Cued" />')
     expect(html).toContain('<meta\n      name="description"')
     expect(html).toContain('property="og:type" content="website"')
     expect(html).toContain('property="og:title"')

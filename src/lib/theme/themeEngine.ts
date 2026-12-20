@@ -872,7 +872,7 @@ export function parseAndValidateSnippetsImportJson(raw: string):
     parsed.kind !== 'css-snippets' ||
     !Array.isArray(parsed.snippets)
   ) {
-    return { ok: false, error: 'Not a valid openCard CSS snippets file.' }
+    return { ok: false, error: 'Not a valid Cued CSS snippets file.' }
   }
 
   const out: Array<{ name: string; css: string; enabled: boolean }> = []

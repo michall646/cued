@@ -62,7 +62,7 @@ describe('OnboardingWizard', () => {
       root.render(<WizardHarness onComplete={onComplete} onSkip={onSkip} />)
     })
 
-    expect(container.textContent).toContain('Welcome to openCard')
+    expect(container.textContent).toContain('Welcome to Cued')
 
     // Interactive hero card toggles reveal state & advances deck on rating
     const heroCard = container.querySelector(
@@ -109,7 +109,7 @@ describe('OnboardingWizard', () => {
     await act(async () => {
       polishBtn.click()
     })
-    expect(container.textContent).toContain('Witaj w openCard')
+    expect(container.textContent).toContain('Witaj w Cued')
 
     // Page 1 -> Page 2 (Theme)
     await act(async () => {
@@ -140,7 +140,7 @@ describe('OnboardingWizard', () => {
         ) as HTMLButtonElement
       ).click()
     })
-    expect(container.textContent).toContain('Witaj w openCard')
+    expect(container.textContent).toContain('Witaj w Cued')
 
     // Page 1 -> Page 2 -> Page 3 (Profile & Goal)
     await act(async () => {

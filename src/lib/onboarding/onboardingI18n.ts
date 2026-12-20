@@ -167,7 +167,7 @@ const EN_COPY: OnboardingCopy = {
     openWorkspace: 'Open Workspace',
     startTourCta: 'Continue',
     replayBadge: 'Setup Replay',
-    step1Title: 'Welcome to openCard',
+    step1Title: 'Welcome to Cued',
     step1Subtitle:
       'Write structured notes, turn any bullet into an FSRS flashcard, and keep everything local-first.',
     heroNoteFront: 'Spaced repetition',
@@ -247,7 +247,7 @@ const EN_COPY: OnboardingCopy = {
       import: {
         title: 'Import Notes or Decks',
         description:
-          'Bring in Anki (.apkg, .csv, .tsv), Markdown (.md), or an openCard JSON backup.',
+          'Bring in Anki (.apkg, .csv, .tsv), Markdown (.md), or a Cued JSON backup.',
       },
       sync: {
         title: 'Sync From Another Device',
@@ -332,7 +332,7 @@ const EN_COPY: OnboardingCopy = {
     dismiss: 'Dismiss checklist',
     replayTour: 'Replay tour',
     allDoneTitle: "You're all set!",
-    allDoneSubtitle: 'You have completed the core openCard study loop.',
+    allDoneSubtitle: 'You have completed the core Cued study loop.',
     doneButton: 'Done',
     items: {
       create_card: {
@@ -372,14 +372,14 @@ const EN_COPY: OnboardingCopy = {
     cmdReplaySetup: 'Open Welcome Setup',
   },
   starterDoc: {
-    title: 'Welcome to openCard',
+    title: 'Welcome to Cued',
     blankDocTitle: 'Untitled Note',
     bullets: {
       outlineParent:
         'Organize ideas in nested bullets — press Tab / Shift+Tab (or use the bottom bar on mobile) to indent',
       outlineChild:
         'Click any bullet dot to zoom in (hoist) and focus on just that branch',
-      forwardCard: 'Spaced repetition algorithm used in openCard :: FSRS v5',
+      forwardCard: 'Spaced repetition algorithm used in Cued :: FSRS v5',
       clozeCard:
         'Wrap any phrase in {{c1::double curly braces}} to turn it into a cloze flashcard',
       bidiCard:
@@ -402,7 +402,7 @@ const PL_COPY: OnboardingCopy = {
     openWorkspace: 'Otwórz przestrzeń',
     startTourCta: 'Dalej',
     replayBadge: 'Powtórka konfiguracji',
-    step1Title: 'Witaj w openCard',
+    step1Title: 'Witaj w Cued',
     step1Subtitle:
       'Twórz notatki konspektowe, zamieniaj punkty w fiszki FSRS i trzymaj wszystko lokalnie.',
     heroNoteFront: 'Powtórki rozłożone w czasie',
@@ -481,7 +481,7 @@ const PL_COPY: OnboardingCopy = {
       import: {
         title: 'Importuj notatki lub talie',
         description:
-          'Wczytaj pliki Anki (.apkg, .csv, .tsv), Markdown (.md) lub kopię JSON openCard.',
+          'Wczytaj pliki Anki (.apkg, .csv, .tsv), Markdown (.md) lub kopię JSON Cued.',
       },
       sync: {
         title: 'Synchronizuj z innego urządzenia',
@@ -566,7 +566,7 @@ const PL_COPY: OnboardingCopy = {
     dismiss: 'Ukryj listę',
     replayTour: 'Powtórz przewodnik',
     allDoneTitle: 'Wszystko gotowe!',
-    allDoneSubtitle: 'Podstawowy cykl nauki openCard opanowany.',
+    allDoneSubtitle: 'Podstawowy cykl nauki Cued opanowany.',
     doneButton: 'Gotowe',
     items: {
       create_card: {
@@ -606,14 +606,14 @@ const PL_COPY: OnboardingCopy = {
     cmdReplaySetup: 'Otwórz kreator powitalny',
   },
   starterDoc: {
-    title: 'Witaj w openCard',
+    title: 'Witaj w Cued',
     blankDocTitle: 'Nowa notatka',
     bullets: {
       outlineParent:
         'Porządkuj myśli w zagnieżdżonych punktach — użyj Tab / Shift+Tab (lub dolnego paska na telefonie), aby zmienić wcięcie',
       outlineChild:
         'Kliknij kropkę dowolnego punktu, aby przybliżyć widok i skupić się na jednej gałęzi',
-      forwardCard: 'Algorytm powtórek używany w openCard :: FSRS v5',
+      forwardCard: 'Algorytm powtórek używany w Cued :: FSRS v5',
       clozeCard:
         'Otocz fragment tekstu {{c1::podwójnymi nawiasami klamrowymi}}, aby utworzyć fiszkę z luką',
       bidiCard:
@@ -636,7 +636,7 @@ const DE_COPY: OnboardingCopy = {
     openWorkspace: 'Arbeitsbereich öffnen',
     startTourCta: 'Weiter',
     replayBadge: 'Einrichtung wiederholen',
-    step1Title: 'Willkommen bei openCard',
+    step1Title: 'Willkommen bei Cued',
     step1Subtitle:
       'Strukturierte Notizen, sofortige FSRS-Lernkarten aus jedem Punkt und alles lokal gespeichert.',
     heroNoteFront: 'Spaced Repetition',
@@ -715,7 +715,7 @@ const DE_COPY: OnboardingCopy = {
       import: {
         title: 'Notizen oder Decks importieren',
         description:
-          'Importiere Anki (.apkg, .csv, .tsv), Markdown (.md) oder ein openCard-JSON-Backup.',
+          'Importiere Anki (.apkg, .csv, .tsv), Markdown (.md) oder ein Cued-JSON-Backup.',
       },
       sync: {
         title: 'Von anderem Gerät synchronisieren',
@@ -800,7 +800,7 @@ const DE_COPY: OnboardingCopy = {
     dismiss: 'Checkliste schließen',
     replayTour: 'Tour wiederholen',
     allDoneTitle: 'Alles erledigt!',
-    allDoneSubtitle: 'Du kennst jetzt den zentralen openCard-Lernfluss.',
+    allDoneSubtitle: 'Du kennst jetzt den zentralen Cued-Lernfluss.',
     doneButton: 'Fertig',
     items: {
       create_card: {
@@ -840,14 +840,14 @@ const DE_COPY: OnboardingCopy = {
     cmdReplaySetup: 'Willkommenseinrichtung öffnen',
   },
   starterDoc: {
-    title: 'Willkommen bei openCard',
+    title: 'Willkommen bei Cued',
     blankDocTitle: 'Unbenannte Notiz',
     bullets: {
       outlineParent:
         'Strukturiere Gedanken in verschachtelten Punkten — nutze Tab / Umschalt+Tab (oder die untere Leiste mobil)',
       outlineChild:
         'Klicke auf einen Punkt, um in diesen Zweig hineinzuzoomen',
-      forwardCard: 'Spaced-Repetition-Algorithmus in openCard :: FSRS v5',
+      forwardCard: 'Spaced-Repetition-Algorithmus in Cued :: FSRS v5',
       clozeCard:
         'Umschließe Text mit {{c1::doppelten geschweiften Klammern}} für eine Lückentext-Karte',
       bidiCard:
@@ -870,7 +870,7 @@ const ES_COPY: OnboardingCopy = {
     openWorkspace: 'Abrir espacio',
     startTourCta: 'Continuar',
     replayBadge: 'Repetir configuración',
-    step1Title: 'Bienvenido a openCard',
+    step1Title: 'Bienvenido a Cued',
     step1Subtitle:
       'Escribe notas estructuradas, convierte cualquier viñeta en tarjeta FSRS y mantén tus datos locales.',
     heroNoteFront: 'Repetición espaciada',
@@ -949,7 +949,7 @@ const ES_COPY: OnboardingCopy = {
       import: {
         title: 'Importar notas o mazos',
         description:
-          'Trae mazos de Anki (.apkg, .csv, .tsv), archivos Markdown (.md) o copias JSON de openCard.',
+          'Trae mazos de Anki (.apkg, .csv, .tsv), archivos Markdown (.md) o copias JSON de Cued.',
       },
       sync: {
         title: 'Sincronizar desde otro dispositivo',
@@ -1034,7 +1034,7 @@ const ES_COPY: OnboardingCopy = {
     dismiss: 'Cerrar lista',
     replayTour: 'Repetir recorrido',
     allDoneTitle: '¡Todo listo!',
-    allDoneSubtitle: 'Has completado el flujo principal de estudio en openCard.',
+    allDoneSubtitle: 'Has completado el flujo principal de estudio en Cued.',
     doneButton: 'Listo',
     items: {
       create_card: {
@@ -1074,14 +1074,14 @@ const ES_COPY: OnboardingCopy = {
     cmdReplaySetup: 'Abrir configuración inicial',
   },
   starterDoc: {
-    title: 'Bienvenido a openCard',
+    title: 'Bienvenido a Cued',
     blankDocTitle: 'Nota sin título',
     bullets: {
       outlineParent:
         'Organiza ideas en viñetas anidadas — pulsa Tab / Shift+Tab (o usa la barra inferior en móvil)',
       outlineChild:
         'Haz clic en el punto de cualquier viñeta para hacer zoom y centrarte en esa rama',
-      forwardCard: 'Algoritmo de repetición espaciada en openCard :: FSRS v5',
+      forwardCard: 'Algoritmo de repetición espaciada en Cued :: FSRS v5',
       clozeCard:
         'Envuelve cualquier frase entre {{c1::llaves dobles}} para crear un hueco',
       bidiCard:
@@ -1104,7 +1104,7 @@ const FR_COPY: OnboardingCopy = {
     openWorkspace: 'Ouvrir l’espace',
     startTourCta: 'Continuer',
     replayBadge: 'Revoir la configuration',
-    step1Title: 'Bienvenue dans openCard',
+    step1Title: 'Bienvenue dans Cued',
     step1Subtitle:
       'Prenez des notes structurées, transformez toute puce en carte FSRS et gardez tout en local.',
     heroNoteFront: 'Répétition espacée',
@@ -1183,7 +1183,7 @@ const FR_COPY: OnboardingCopy = {
       import: {
         title: 'Importer des notes ou paquets',
         description:
-          'Importez Anki (.apkg, .csv, .tsv), Markdown (.md) ou une sauvegarde JSON openCard.',
+          'Importez Anki (.apkg, .csv, .tsv), Markdown (.md) ou une sauvegarde JSON Cued.',
       },
       sync: {
         title: 'Synchroniser depuis un autre appareil',
@@ -1268,7 +1268,7 @@ const FR_COPY: OnboardingCopy = {
     dismiss: 'Fermer la liste',
     replayTour: 'Revoir la visite',
     allDoneTitle: 'Tout est prêt !',
-    allDoneSubtitle: 'Vous maîtrisez la boucle d’étude essentielle d’openCard.',
+    allDoneSubtitle: 'Vous maîtrisez la boucle d’étude essentielle de Cued.',
     doneButton: 'Terminé',
     items: {
       create_card: {
@@ -1308,14 +1308,14 @@ const FR_COPY: OnboardingCopy = {
     cmdReplaySetup: 'Ouvrir l’assistant d’accueil',
   },
   starterDoc: {
-    title: 'Bienvenue dans openCard',
+    title: 'Bienvenue dans Cued',
     blankDocTitle: 'Note sans titre',
     bullets: {
       outlineParent:
         'Organisez vos idées en puces imbriquées — utilisez Tab / Maj+Tab (ou la barre du bas sur mobile)',
       outlineChild:
         'Cliquez sur le point d’une puce pour zoomer et vous concentrer sur cette branche',
-      forwardCard: 'Algorithme de répétition espacée d’openCard :: FSRS v5',
+      forwardCard: 'Algorithme de répétition espacée de Cued :: FSRS v5',
       clozeCard:
         'Entourez un mot de {{c1::doubles accolades}} pour créer une carte à trou',
       bidiCard:

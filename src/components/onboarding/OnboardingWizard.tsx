@@ -9,7 +9,6 @@ import {
   Compass,
   FileText,
   FolderUp,
-  Layers,
   Monitor,
   Moon,
   Sparkles,
@@ -17,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { AnkiImportModal } from '@/components/AnkiImportModal'
+import { CuedLogo } from '@/components/CuedLogo'
 import { SyncSettingsPanel } from '@/components/SyncSettingsPanel'
 import { Button } from '@/components/ui/button'
 import { LOCALE_OPTIONS } from '@/lib/i18n'
@@ -662,10 +662,10 @@ function OnboardingWizardContent({
           <div className="px-5 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] md:px-7 md:pt-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <div className="size-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                <Layers className="size-4" />
+                <CuedLogo className="size-4" />
               </div>
               <span className="text-sm font-semibold tracking-tight">
-                openCard
+                Cued
               </span>
               {isReplay && (
                 <span className="hidden sm:inline rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">

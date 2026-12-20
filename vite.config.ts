@@ -77,10 +77,10 @@ export default defineConfig({
       },
       manifest: {
         id: base,
-        name: 'openCard',
-        short_name: 'openCard',
+        name: 'Cued',
+        short_name: 'Cued',
         description:
-          'Open-source local-first bullet outliner, FSRS spaced repetition, exam & Pomodoro PWA',
+          'Open-source local-first notes, FSRS spaced repetition, exam & Pomodoro PWA',
         start_url: base,
         scope: base,
         theme_color: '#18181b',

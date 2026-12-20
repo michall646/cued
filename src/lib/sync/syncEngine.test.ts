@@ -426,7 +426,7 @@ describe('syncEngine (#69, #71, #72)', () => {
     await linkExistingSyncFile()
     const adapter = createLocalFileSyncAdapter()
     await expect(runSyncWithAdapter(adapter)).rejects.toThrow(
-      /Invalid openCard sync file/i,
+      /Invalid Cued sync file/i,
     )
 
     // Existing IndexedDB state remains completely intact

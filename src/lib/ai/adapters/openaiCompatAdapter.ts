@@ -140,7 +140,7 @@ export function buildOpenAiCompatRequest(req: AiChatRequest): {
     if (typeof window !== 'undefined' && window.location?.origin) {
       headers['HTTP-Referer'] = window.location.origin
     }
-    headers['X-Title'] = 'openCard'
+    headers['X-Title'] = 'Cued'
   }
 
   if (isOpenCodeProvider(config.presetId, baseUrl)) {
@@ -339,7 +339,7 @@ export function createOpenAiCompatAdapter(): AiProviderAdapter {
         if (typeof window !== 'undefined' && window.location?.origin) {
           headers['HTTP-Referer'] = window.location.origin
         }
-        headers['X-Title'] = 'openCard'
+        headers['X-Title'] = 'Cued'
       }
 
       let response: Response

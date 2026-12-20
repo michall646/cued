@@ -2306,7 +2306,7 @@ export const DocumentEditor = memo(function DocumentEditor({
                           onClick={() => {
                             const md = exportWorkspaceToMarkdown(allRems)
                             triggerFileDownload(
-                              'opencard-workspace.md',
+                              'cued-workspace.md',
                               md,
                               'text/markdown;charset=utf-8',
                             )
@@ -2329,7 +2329,7 @@ export const DocumentEditor = memo(function DocumentEditor({
                               pomoLogs,
                             })
                             triggerFileDownload(
-                              'opencard-backup.json',
+                              'cued-backup.json',
                               json,
                               'application/json;charset=utf-8',
                             )

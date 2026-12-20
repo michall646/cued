@@ -215,7 +215,7 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
       kind: 'quota',
       title: 'Local storage quota exceeded',
       summary:
-        "Your browser does not have enough free storage to initialize openCard's local database.",
+        "Your browser does not have enough free storage to initialize Cued's local database.",
       steps: [
         'Free up browser site storage or disk space on your device.',
         'If your workspace is still readable, export an emergency JSON backup first.',
@@ -235,9 +235,9 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
       kind: 'security',
       title: 'Browser storage is unavailable',
       summary:
-        'openCard stores your notes locally in IndexedDB, which is currently blocked or unavailable in this browser session (common in strict Private/Incognito mode or when site data is disabled).',
+        'Cued stores your notes locally in IndexedDB, which is currently blocked or unavailable in this browser session (common in strict Private/Incognito mode or when site data is disabled).',
       steps: [
-        'Open openCard in a regular (non-private) browser window.',
+        'Open Cued in a regular (non-private) browser window.',
         'Allow cookies and site storage for this site in your browser settings.',
         'Disable strict storage-blocking extensions for this origin, then click Retry.',
       ],
@@ -255,9 +255,9 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
       kind: 'version',
       title: 'Database version mismatch',
       summary:
-        'Your local openCard database uses a newer schema version than this loaded tab expects.',
+        'Your local Cued database uses a newer schema version than this loaded tab expects.',
       steps: [
-        'Close any other openCard tabs that may be running an older or newer version.',
+        'Close any other Cued tabs that may be running an older or newer version.',
         'Reload the page to make sure the latest app version is loaded.',
         'Only reset the local database if reloading fails and you already have a backup or sync.',
       ],
@@ -283,9 +283,9 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
       kind: 'open_failed',
       title: 'Could not open local database',
       summary:
-        'openCard could not open or read your local IndexedDB workspace. This can happen if another tab holds a lock, an upgrade was interrupted, or browser storage became corrupted.',
+        'Cued could not open or read your local IndexedDB workspace. This can happen if another tab holds a lock, an upgrade was interrupted, or browser storage became corrupted.',
       steps: [
-        'Close other openCard tabs and click Retry.',
+        'Close other Cued tabs and click Retry.',
         'Restart your browser if a background database lock persists.',
         'If needed, try exporting an emergency backup before resetting the local database.',
       ],
@@ -300,9 +300,9 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
       kind: 'security',
       title: 'Browser storage is unavailable',
       summary:
-        'openCard stores your notes locally in IndexedDB, which is not available in this browser environment or session.',
+        'Cued stores your notes locally in IndexedDB, which is not available in this browser environment or session.',
       steps: [
-        'Open openCard in a regular (non-private) browser window.',
+        'Open Cued in a regular (non-private) browser window.',
         'Allow site storage and IndexedDB in your browser settings.',
         'Disable strict storage-blocking extensions for this origin, then click Retry.',
       ],
@@ -316,7 +316,7 @@ export function classifyIndexedDbError(err: unknown): StartupErrorInfo {
     kind: 'unknown',
     title: 'Workspace failed to initialize',
     summary:
-      'An unexpected error prevented openCard from reading your local workspace.',
+      'An unexpected error prevented Cued from reading your local workspace.',
     steps: [
       'Click Retry to re-attempt opening your local database.',
       'Reload the page or restart your browser if the error persists.',

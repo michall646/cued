@@ -49,7 +49,7 @@ describe('ErrorBoundary', () => {
     const onReload = vi.fn()
     const onOpenSafeMode = vi.fn()
     const onExportBackup = vi.fn(async () => ({
-      filename: 'opencard-emergency-backup.json',
+      filename: 'cued-emergency-backup.json',
       remCount: 4,
       cardCount: 2,
       mediaCount: 1,
@@ -79,7 +79,7 @@ describe('ErrorBoundary', () => {
 
     const reportLink = fallback?.querySelector('a')
     expect(reportLink?.getAttribute('href')).toContain(
-      'https://github.com/michall646/opencard/issues/new',
+      'https://github.com/michall646/cued/issues/new',
     )
     expect(reportLink?.getAttribute('href')).toContain('Unhandled+tree+failure')
 
@@ -118,7 +118,7 @@ describe('ErrorBoundary', () => {
     })
     expect(onExportBackup).toHaveBeenCalledTimes(1)
     expect(fallback?.textContent).toContain(
-      'Downloaded opencard-emergency-backup.json (4 notes, 2 cards, 1 images).',
+      'Downloaded cued-emergency-backup.json (4 notes, 2 cards, 1 images).',
     )
   })
 

@@ -65,7 +65,7 @@ function CodeBlockView({
     setCopied(true)
   }
 
-  const label = isCardSyntax ? 'openCard syntax' : lang || 'code'
+  const label = isCardSyntax ? 'Cued syntax' : lang || 'code'
 
   return (
     <div

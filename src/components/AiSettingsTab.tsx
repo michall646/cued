@@ -379,7 +379,7 @@ export function AiSettingsTab({
 
         <p className="text-xs text-muted-foreground">
           {configured
-            ? 'Direct browser requests are enabled for your configured provider. No openCard backend is used.'
+            ? 'Direct browser requests are enabled for your configured provider. No Cued backend is used.'
             : 'Bring your own API key or connect a local Ollama / LM Studio server. All AI buttons and menus stay hidden until configured.'}
         </p>
 

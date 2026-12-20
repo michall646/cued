@@ -43,7 +43,7 @@ export async function linkExistingSyncFile(): Promise<boolean> {
       multiple: false,
       types: [
         {
-          description: 'openCard Sync JSON',
+          description: 'Cued Sync JSON',
           accept: { 'application/json': ['.json'] },
         },
       ],
@@ -68,7 +68,7 @@ export async function createAndLinkSyncFile(): Promise<boolean> {
       suggestedName: 'opencard-sync.json',
       types: [
         {
-          description: 'openCard Sync JSON',
+          description: 'Cued Sync JSON',
           accept: { 'application/json': ['.json'] },
         },
       ],

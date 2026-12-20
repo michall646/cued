@@ -48,7 +48,7 @@ function buildDeckPath(rem: Rem, remById: Map<string, Rem>): string {
     currentId = ancestor.parentId
   }
 
-  return segments.length > 0 ? segments.join('::') : 'openCard'
+  return segments.length > 0 ? segments.join('::') : 'Cued'
 }
 
 export function exportCardsToAnkiDelimited(params: {

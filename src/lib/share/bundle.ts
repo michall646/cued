@@ -439,7 +439,7 @@ export function validateSharePayload(raw: unknown): SharePayload {
     throw new Error('Invalid share payload.')
   }
   if (raw.app !== 'openCard' || raw.kind !== 'share' || raw.version !== 1) {
-    throw new Error('Unsupported or unrecognized openCard share format.')
+    throw new Error('Unsupported or unrecognized Cued share format.')
   }
   if (raw.rootType !== 'document' && raw.rootType !== 'folder') {
     throw new Error('Share payload has an invalid root type.')

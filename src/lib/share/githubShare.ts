@@ -170,7 +170,7 @@ export async function publishEncryptedShareToGitHub(params: {
 
   // Commit message intentionally omits note/folder titles to preserve zero-knowledge privacy on public repos.
   const body: Record<string, unknown> = {
-    message: `chore(share): publish encrypted openCard share ${shareId}`,
+    message: `chore(share): publish encrypted Cued share ${shareId}`,
     content: bytesToBase64(params.bytes),
     branch,
   }

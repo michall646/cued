@@ -6,7 +6,7 @@ import {
 } from '@/lib/exportWorkspace'
 
 export const GITHUB_ISSUES_NEW_URL =
-  'https://github.com/michall646/opencard/issues/new'
+  'https://github.com/michall646/cued/issues/new'
 
 export interface EmergencyBackupResult {
   filename: string
@@ -54,7 +54,7 @@ export async function exportEmergencyWorkspaceBackup(): Promise<EmergencyBackupR
   }
 
   const dateStamp = new Date().toISOString().slice(0, 10)
-  const filename = `opencard-emergency-backup-${dateStamp}.json`
+  const filename = `cued-emergency-backup-${dateStamp}.json`
   triggerFileDownload(filename, json, 'application/json;charset=utf-8')
 
   return {
